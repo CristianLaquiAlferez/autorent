@@ -13,6 +13,8 @@ import pe.edu.upt.autorent.modelo.MetodoPago;
 import pe.edu.upt.autorent.modelo.Pago;
 import pe.edu.upt.autorent.modelo.ReglasAlquiler;
 import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -30,6 +32,7 @@ import pe.edu.upt.autorent.controlador.formulario.ReservaForm;
 
 @Controller
 public class ReservaController {
+    private final Clock reloj;
     private final AutoUseCase autos;
     private final ReservaUseCase reservas;
     private final PagoEnLineaUseCase pagosEnLinea;
@@ -39,7 +42,8 @@ public class ReservaController {
     @Value("${autorent.yape.titular:AutoRent}") private String titularYape;
 
     public ReservaController(AutoUseCase autos, ReservaUseCase reservas, PagoEnLineaUseCase pagosEnLinea,
-                             ComprobanteUseCase comprobantes, ConsultaReservaUseCase consultas) {
+                             ComprobanteUseCase comprobantes, ConsultaReservaUseCase consultas, Clock reloj) {
+        this.reloj = reloj;
         this.autos = autos; this.reservas = reservas; this.pagosEnLinea = pagosEnLinea; this.comprobantes = comprobantes;
         this.consultas = consultas;
     }
@@ -64,7 +68,10 @@ public class ReservaController {
     }
 
     /** Formulario de reserva de un vehículo; muestra el número Yape de la empresa. */
-    @GetMapping("/reservas/nueva/{autoId}") public String nueva(@PathVariable Long autoId, Model model, RedirectAttributes flash) {
+    @GetMapping("/reservas/nueva/{autoId}") public String nueva(@PathVariable Long autoId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            Model model, RedirectAttributes flash) {
         Auto auto;
         try { auto = autos.obtener(autoId); }
         catch (IllegalArgumentException ex) { flash.addFlashAttribute("error", ex.getMessage()); return "redirect:/autos"; }
@@ -76,12 +83,21 @@ public class ReservaController {
         }
         // Si se vuelve aquí por un error, se conserva lo que el cliente ya había escrito.
         ReservaForm form = model.containsAttribute("form") ? (ReservaForm) model.getAttribute("form") : new ReservaForm();
+        if (!model.containsAttribute("form") && desde != null && hasta != null) {
+            try {
+                ReglasAlquiler.validarPeriodo(desde, hasta, LocalDate.now(reloj));
+                form.setFechaInicio(desde);
+                form.setFechaFin(hasta);
+            } catch (IllegalArgumentException ex) {
+                model.addAttribute("error", ex.getMessage());
+            }
+        }
         form.setAutoId(autoId);
         model.addAttribute("auto", auto); model.addAttribute("form", form);
         // Días en que este auto ya está ocupado: se muestran y el navegador no deja elegirlos.
         model.addAttribute("ocupado", autos.fechasOcupadas(autoId));
         model.addAttribute("metodos", metodosDisponibles());
-        LocalDate hoy = LocalDate.now();
+        LocalDate hoy = LocalDate.now(reloj);
         model.addAttribute("fechaMinima", hoy); // no se puede reservar en fechas pasadas
         model.addAttribute("fechaMaxima", hoy.plusDays(ReglasAlquiler.MAXIMO_DIAS_ANTICIPACION));
         model.addAttribute("maximoDias", ReglasAlquiler.MAXIMO_DIAS_ALQUILER);

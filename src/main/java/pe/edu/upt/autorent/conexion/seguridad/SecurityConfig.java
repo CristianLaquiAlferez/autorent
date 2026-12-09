@@ -13,6 +13,10 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 /** Configura el inicio de sesión (Spring Security) y qué rol puede entrar a cada ruta. */
 
 @Configuration
@@ -30,7 +34,40 @@ public class SecurityConfig {
      * - Cualquier usuario con sesión: /comprobantes/{id}/pdf (el servicio valida que sea suyo).
      * Si alguien entra a una ruta sin permiso, se le muestra /acceso-denegado.
      */
+    /**
+     * API REST (/api/**), evaluada antes que las pantallas:
+     * - Sin sesión ni CSRF (stateless): Postman o el microservicio llaman directo.
+     * - Solo GET: la API pública no modifica datos.
+     * - /api/interno/** exige el rol SERVICIO, que da ClaveServicioFilter con la cabecera X-Clave-Servicio.
+     * - Si falta la clave responde 401 en JSON (no redirige al login).
+     */
     @Bean
+    @Order(1)
+    SecurityFilterChain apiFilterChain(HttpSecurity http,
+            @Value("${autorent.servicio.clave:}") String claveServicio) throws Exception {
+        http
+            .securityMatcher("/api/**")
+            .csrf(csrf -> csrf.disable())
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .addFilterBefore(new ClaveServicioFilter(claveServicio), UsernamePasswordAuthenticationFilter.class)
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.GET, "/api/interno/**").hasRole("SERVICIO")
+                .requestMatchers(HttpMethod.GET, "/api/autos", "/api/autos/**", "/api/reglas").permitAll()
+                .anyRequest().denyAll())
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((req, res, e) -> json(res, 401, "Falta la clave de servicio o no es válida."))
+                .accessDeniedHandler((req, res, e) -> json(res, 403, "Operación no permitida en la API.")));
+        return http.build();
+    }
+
+    private static void json(jakarta.servlet.http.HttpServletResponse res, int estado, String mensaje) throws java.io.IOException {
+        res.setStatus(estado);
+        res.setContentType("application/json;charset=UTF-8");
+        res.getWriter().write("{\"error\":\"" + mensaje + "\"}");
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth

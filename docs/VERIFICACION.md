@@ -68,3 +68,60 @@ Se revisaron todos los formularios para que el navegador solo deje ingresar lo q
 Safari en iPhone no respeta `min`/`max` en su calendario. Comprobado en Chrome: 21 de 21 casos
 (fechas pasadas, devolución entre 1 y 30 días, anticipo entre 20 % y 100 %, registro, mantenimiento,
 formulario que conserva lo escrito tras un error, ilustraciones del catálogo).
+
+## Unidad 3: API REST, microservicio y asistente IA (verificado el 09/12/2026)
+
+Comprobado con **Java 17** y **MariaDB 10.11** (la misma familia de base que usa XAMPP), con los dos servicios
+corriendo a la vez: AutoRent en 8080 y AutoRent-Asistente en 8081.
+
+- **Pruebas JUnit:** AutoRent **225** correctas; AutoRent-Asistente **20** correctas (3 nuevas para fechas relativas).
+- **Scripts SQL:** `autorent_db.sql` y `autorent_db_completa.sql` se importan sin errores en una base vacía.
+- **Base antigua con columnas ENUM:** al arrancar, AutoRent las convierte solas a VARCHAR (Hibernate y `AjusteEsquemaMySql`).
+  Es la corrección pendiente de Railway: se aplica sola al desplegar esta versión.
+- **Prueba integral por HTTP (64 casos):**
+  - API pública: catálogo, detalle, 404 en JSON, disponibilidad, ocupación, cotización (total = tarifa x días);
+    errores 400 en JSON para 31 días, fechas invertidas, pasadas o mal escritas; POST y DELETE bloqueados.
+  - API interna: 401 sin clave, con clave errónea o vacía; filtros de reservas; reserva ajena rechazada
+    (`400 Esa reserva no pertenece a su cuenta`).
+  - Microservicio directo: 401 sin clave; 400 con mensaje vacío, JSON roto o mensaje gigante; estado manipulado sin error 500.
+  - Chat web: bloqueado sin sesión, sin token CSRF y para el rol TRABAJADOR; 21 mensajes distintos (presupuestos, alternativas,
+    fechas imposibles, 60 días, pasado, 2 años, montos negativos, HTML, SQL, emojis, intento de pedir reservas ajenas);
+    mensajes vacíos o de más de 500 caracteres rechazados; reiniciar conversación.
+- **Fallos:** microservicio apagado, clave distinta o sin clave → *Asistente no disponible*; AutoRent caído visto desde el
+  microservicio → mensaje claro; error de Gemini → *Asistente local · Gemini no disponible*. En todos, el resto de AutoRent sigue funcionando.
+- **Navegador (Chrome):** 33 pantallas por rol (anónimo, cliente, trabajador, administrador) sin errores de JavaScript; los accesos
+  no permitidos muestran *Acceso denegado*; un cliente no puede abrir la reserva de otro; el chat funciona en la página.
+
+Corregido durante esta verificación (modo local del asistente):
+- «del 20 al 23 del próximo mes», «este mes» y «dentro de 2 semanas / un mes / 2 años» ahora se entienden
+  (antes conservaba la fecha anterior sin avisar).
+- «para ayer» ahora responde que la fecha ya pasó.
+- Tiempo máximo por llamada a Gemini: 20 s (4 llamadas = 80 s, menos que los 90 s que espera AutoRent), para que una demora
+  de Gemini termine en el modo local y no en *Asistente no disponible*.
+
+**Falta comprobar (requiere las claves y la cuenta del equipo):**
+1. Gemini real: crear `GEMINI_API_KEY`, abrir `http://localhost:8081/api/estado` (`geminiConfigurado: true`) y ver **IA · Gemini** en el chat
+   con los mensajes de `ASISTENTE_IA.md`.
+2. Railway: desplegar AutoRent-Asistente (sección 7 de `DESPLIEGUE_RAILWAY.md`) y repetir la prueba del chat en la dirección pública.
+3. Casos por tiempo en Railway con la cuenta de trabajador: devolución tardía, NO_PRESENTADO y VENCIDA.
+
+### Prueba con Gemini real en la PC (09/12/2026, tarde)
+
+Con la clave en `AutoRent-Asistente/config/application.properties`, MySQL de XAMPP y los dos proyectos ejecutados desde NetBeans:
+
+- `http://localhost:8081/api/estado` → `geminiConfigurado: true`; el chat muestra **IA · Gemini**.
+- Conversación probada desde la ventana del chat: búsqueda con presupuesto (Swift S/ 300, Rio S/ 330), subir presupuesto
+  (agrega Corolla S/ 450), reservas del cliente (4 canceladas, coincide con *Mis reservas*), pedido de una reserva ajena
+  (se niega), "para ayer" (explica que ya pasó), plazo de cancelación (24 h, coincide con `/api/reglas`).
+- Tiempos con `gemini-3.5-flash-lite`: entre 4 y 15 segundos por mensaje.
+
+Problemas encontrados y corregidos en esta prueba:
+1. El cliente HTTP/2 de Java se quedaba esperando respuestas de Google → el adaptador usa **HTTP/1.1**.
+2. Gemini 3 razona en nivel `high` por defecto y tardaba demasiado → se envía `thinking_level: low` (recomendado por Google para chat).
+3. `gemini-3.8-flash` respondía HTTP 503 (demanda alta) o no contestaba → modelo principal **gemini-3.5-flash-lite**
+   y **respaldo automático** `gemini-3.6-flash` durante 2 minutos si el principal está saturado. Ambos se cambian con
+   `GEMINI_MODEL` y `GEMINI_MODEL_RESPALDO`.
+4. Gemini respondía con Markdown y el chat mostraba los asteriscos → se le pide texto plano y `asistente.js` muestra
+   saltos de línea y negritas de forma segura (sin `innerHTML`).
+5. Los errores de conexión o tiempo con Gemini no se registraban → ahora aparecen como `WARN` en la salida de NetBeans.
+6. Tiempos: 22 s por llamada a Gemini y 120 s de espera en AutoRent, para que siempre responda la IA o el modo local.

@@ -91,3 +91,53 @@ El proyecto tiene 102 pruebas JUnit y todas pasan con **Clean and Build** en Net
 - **Reglas que cierran huecos:** motivo obligatorio para rechazar un pago o anular una reserva; devolución completada
   solo con código de operación; entrega y recepción con kilometraje, combustible y estado del auto; cargos por daños
   con concepto; un cliente con deuda no puede reservar ni ser desactivado; tampoco con reservas en curso.
+
+## Unidad 3 · API REST, microservicios y asistente virtual con IA
+
+La unidad 3 agrega tres piezas que funcionan juntas:
+
+1. **API REST** en `/api/**` (JSON, se prueba con Postman). Tiene una parte pública con catálogo, disponibilidad,
+   cotización y reglas. Tiene otra interna, protegida con clave de servicio, para el microservicio. Ver `docs/API_REST.md`.
+2. **Microservicio `AutoRent-Asistente`**: un segundo proyecto Spring Boot (puerto 8081) con el asistente.
+   Se comunica con AutoRent solo por la API REST. Ver `docs/MICROSERVICIOS.md`.
+3. **Asistente virtual con IA (Gemini)**, que vive dentro del microservicio. Se describe a continuación.
+
+
+El asistente aparece en Inicio y Vehículos al ingresar con una cuenta de cliente. Ya no se limita a recomendar autos: es un chat de atención que puede:
+
+- Interpretar solicitudes en lenguaje natural y recomendar vehículos por fecha, duración, modelo y presupuesto.
+- Consultar disponibilidad real con las reservas y mantenimientos registrados en MySQL.
+- Calcular tarifa diaria, costo total y anticipo mínimo del 20 %, y proponer alternativas cuando no alcanza el presupuesto.
+- Consultar las reservas del cliente autenticado, sus estados, pagos confirmados y saldo pendiente.
+- Abrir el detalle de una reserva propia y dirigir al cliente a Mis reservas.
+- Explicar las políticas configuradas de anticipos, pagos, cancelaciones, devoluciones y plazos.
+- Mantener el contexto de la conversación y permitir iniciar una conversación nueva.
+
+La integración usa **Gemini Function Calling**: el modelo decide qué consulta necesita y Spring Boot ejecuta únicamente las herramientas permitidas. El backend valida fechas, precios, disponibilidad y propiedad de las reservas; Gemini no inventa esos datos. El asistente no confirma pagos, no cancela ni registra reservas directamente. Para reservar, el cliente abre el formulario normal y AutoRent vuelve a validar la disponibilidad.
+
+### Activar Gemini en NetBeans (Windows)
+
+1. Crea una clave en [Google AI Studio](https://aistudio.google.com/apikey).
+2. En Windows busca **Editar las variables de entorno de tu cuenta**. En **Variables de usuario → Nueva** crea:
+   - **GEMINI_API_KEY**, con tu clave como valor.
+
+   La clave entre servicios (la usan AutoRent y el microservicio para reconocerse) va en `config/application.properties`
+   de cada proyecto, con el mismo valor; esa carpeta no se sube a GitHub. En Railway se usa la variable `AUTORENT_CLAVE_SERVICIO`.
+   Nunca pongas claves en el código ni las compartas.
+3. Cierra NetBeans por completo y vuelve a abrirlo. Abre los dos proyectos, **AutoRent** y **AutoRent-Asistente**, e inicia MySQL en XAMPP.
+   Ejecuta primero **AutoRent-Asistente** y luego **AutoRent**. Si ya usabas AutoRent en esta PC, puedes utilizar la misma base; no es necesario volver a importar el SQL.
+4. Ingresa con una cuenta cliente. En la demo local puedes usar usuario **cliente**, contraseña **Cliente123*** si esa cuenta de demostración existe en tu base.
+5. Abre **Asistente virtual IA** en Inicio o Vehículos. Cuando la API responda, el chat mostrará **IA · Gemini**. Si la clave de Gemini falta o el proveedor no responde, aparecerá **Asistente local** y seguirán disponibles las consultas locales básicas. Si el microservicio está apagado, aparecerá **Asistente no disponible** y el resto de AutoRent funciona normalmente.
+
+El modelo predeterminado es `gemini-3.5-flash-lite` (con `gemini-3.6-flash` de respaldo si está saturado). Puedes cambiarlo mediante la variable de entorno **GEMINI_MODEL**. La clave se lee al iniciar Spring Boot, por lo que debes reiniciar el proyecto después de modificarla.
+
+### Pruebas para la exposición
+
+- **Búsqueda:** «Quiero un auto para mañana por 3 días y tengo S/ 350 en total». Si falta algún dato, el asistente pregunta antes de consultar la flota.
+- **Alternativas:** «¿Tienes otra opción?» o «el presupuesto no importa». El asistente conserva o elimina filtros según lo que pidas.
+- **Reserva:** «Quiero consultar mis reservas». El asistente muestra únicamente las reservas de la cuenta que inició sesión.
+- **Saldo:** «¿Cuánto me falta pagar?». El asistente consulta los pagos confirmados y calcula el saldo con los datos del sistema.
+- **Políticas:** «¿Cómo funciona la cancelación?» o «¿cuánto es el anticipo?». Las respuestas se basan en las reglas registradas en AutoRent.
+- **Privacidad:** intenta consultar una reserva que no pertenece a la cuenta. El backend debe rechazar el acceso aunque se conozca el número.
+
+El chat utiliza el endpoint de Interactions de Gemini para mantener el contexto y ejecutar herramientas del backend. Gemini recibe los mensajes y los datos mínimos de vehículo/reserva necesarios para responder; no se envían contraseñas, DNI, teléfonos ni datos de tarjeta. En el modo local, la aplicación conserva búsqueda básica y respuestas de políticas; la consulta conversacional avanzada de Gemini requiere una clave válida y conexión a Internet. Esta versión es de chat escrito: no incluye voz ni registro automático de tickets de soporte.

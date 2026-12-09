@@ -103,6 +103,7 @@ La reserva se confirma en cuanto el pago sea aprobado y recibirá su boleta elec
    aviso.textContent=mensaje; aviso.hidden=!mensaje;
    return !mensaje;
  }
+ revisarCruce();
  inicio.addEventListener('change',revisarCruce); fin.addEventListener('change',revisarCruce);
  form.addEventListener('submit',e=>{ if(!revisarCruce()){ e.preventDefault(); aviso.scrollIntoView({block:'center'}); inicio.focus(); } });
  // Muestra solo los campos que corresponden al método elegido.

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<div th:fragment="chat" sec:authorize="hasRole('CLIENTE')" id="asistente-alquiler" th:data-url="@{/reservas/asistente}"
+     th:data-reiniciar="@{/reservas/asistente/reiniciar}" th:data-reservar="@{/reservas/nueva/}"
+     th:data-token="${_csrf.token}" th:data-header="${_csrf.headerName}">
+    <button id="abrir-asesor" class="btn primary" type="button" aria-expanded="false" aria-controls="panel-asesor">
+        <span aria-hidden="true">💬</span> Asistente virtual IA
+    </button>
+    <section id="panel-asesor" aria-labelledby="titulo-asesor" hidden>
+        <header class="asesor-cabecera">
+            <div>
+                <strong id="titulo-asesor">Asistente de AutoRent</strong>
+                <small>Vehículos, reservas y atención al cliente</small>
+            </div>
+            <div class="asesor-acciones-cabecera">
+                <button type="button" id="nueva-conversacion" title="Iniciar una nueva conversación" aria-label="Iniciar una nueva conversación">↻</button>
+                <button type="button" id="cerrar-asesor" aria-label="Cerrar chat">×</button>
+            </div>
+        </header>
+        <div class="asesor-sugerencias" aria-label="Consultas rápidas">
+            <button type="button" data-prompt="Quiero buscar un vehículo">Buscar vehículo</button>
+            <button type="button" data-prompt="Quiero consultar mis reservas">Mis reservas</button>
+            <button type="button" data-prompt="¿Cuáles son los medios de pago?">Medios de pago</button>
+            <button type="button" data-prompt="¿Cómo funciona la cancelación?">Cancelaciones</button>
+            <a th:href="@{/autos}">Ver catálogo</a>
+        </div>
+        <div id="mensajes-asesor" role="log" aria-label="Conversación" aria-live="polite">
+            <p class="asesor-respuesta">¡Hola! Soy el asistente virtual de AutoRent. Puedo recomendarte vehículos, consultar disponibilidad y precios, revisar tus reservas y explicarte las condiciones del alquiler. ¿En qué te ayudo?</p>
+        </div>
+        <form id="pregunta-asesor">
+            <label class="asesor-etiqueta" for="texto-asesor">Escribe tu consulta</label>
+            <div class="asesor-entrada">
+                <input id="texto-asesor" type="text" maxlength="500" required autocomplete="off" placeholder="Ej. ¿Mi reserva ya está confirmada?">
+                <button class="btn primary" type="submit">Enviar</button>
+            </div>
+            <small id="modo-asesor" role="status"></small>
+            <small class="asesor-privacidad">Por seguridad, no compartas contraseñas ni datos completos de tarjetas.</small>
+        </form>
+    </section>
+    <script th:src="@{/js/asistente.js}" defer></script>
+</div>
+</body>
+</html>

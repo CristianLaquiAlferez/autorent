@@ -58,5 +58,8 @@
         </article>
     </div>
 </main>
+<th:block sec:authorize="hasRole('CLIENTE')">
+    <div th:replace="~{fragments/asistente :: chat}"></div>
+</th:block>
 </body>
 </html>

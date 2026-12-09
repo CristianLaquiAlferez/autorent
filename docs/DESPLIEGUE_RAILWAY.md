@@ -64,6 +64,42 @@ Servicio AutoRent > *Settings* > *Networking* > *Generate Domain*, con el puerto
 - En *Deployments* > *View logs* debe verse `Started AutoRentApplication`.
 - Si aparece `Communications link failure`, revisar las tres variables `DB_*`.
 
+## 7. Unidad 3: microservicio del asistente (segundo servicio)
+
+El asistente es otra aplicación (`AutoRent-Asistente`) y se despliega como **otro servicio del mismo proyecto** de Railway.
+
+1. Subir la carpeta `AutoRent-Asistente` a **otro repositorio** de GitHub (por ejemplo `autorent-asistente`).
+   Tiene su propio `pom.xml` y `Dockerfile`.
+2. En el proyecto de Railway: *+ New* > *GitHub Repo* > `autorent-asistente`. Nombrar el servicio **autorent-asistente**.
+3. Inventar una clave larga para la comunicación entre servicios (30 caracteres o más). Va en los dos servicios.
+4. Variables del servicio **autorent-asistente**:
+
+```
+PORT=8081
+AUTORENT_URL=http://${{autorent.RAILWAY_PRIVATE_DOMAIN}}:8080
+AUTORENT_CLAVE_SERVICIO=la-misma-clave-larga-en-ambos
+GEMINI_API_KEY=su-clave-de-google-ai-studio
+AUTORENT_ZONA_HORARIA=America/Lima
+```
+
+5. Agregar al servicio **autorent** (el sistema principal) estas variables:
+
+```
+ASISTENTE_URL=http://${{autorent-asistente.RAILWAY_PRIVATE_DOMAIN}}:8081
+AUTORENT_CLAVE_SERVICIO=la-misma-clave-larga-en-ambos
+```
+
+- `autorent` y `autorent-asistente` en `${{...}}` son los **nombres exactos de los servicios** en Railway (se distinguen mayúsculas).
+  El sistema principal ya existe con el nombre `autorent`; si el suyo se llama distinto, cámbienlo aquí.
+- Entre servicios se usa la **red privada** de Railway (`*.railway.internal`), con `http://` y el puerto.
+  El microservicio **no necesita dominio público**. Si quieren mostrar `GET /api/estado` en la expo, pueden generarle uno.
+- Si la red privada falla, usen la dirección pública con `https://` en `AUTORENT_URL` o `ASISTENTE_URL`.
+  Esto pasa en proyectos antiguos de Railway, cuya red privada solo usa IPv6.
+- Comprobar:
+  - En los logs del asistente debe verse `Started AsistenteApplication`.
+  - En el chat, como cliente, debe aparecer **IA · Gemini**.
+  - Si aparece **Asistente no disponible**, revisen `ASISTENTE_URL` y que `AUTORENT_CLAVE_SERVICIO` sea idéntica en ambos.
+
 ## Detalles técnicos que ya están resueltos en el código
 
 | Problema típico en la nube | Solución en AutoRent |

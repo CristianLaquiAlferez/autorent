@@ -1,0 +1,340 @@
+{
+  "info": {
+    "name": "AutoRent API REST (Unidad 3)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "API REST de AutoRent. Cambie la variable base (http://localhost:8080 o la dirección de Railway). claveServicio = valor de AUTORENT_CLAVE_SERVICIO (no la guarde en capturas)."
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "claveServicio",
+      "value": ""
+    },
+    {
+      "key": "asistente",
+      "value": "http://localhost:8081"
+    }
+  ],
+  "item": [
+    {
+      "name": "Pública",
+      "item": [
+        {
+          "name": "Listar autos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/autos",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "autos"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Un auto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/autos/1",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "autos",
+                "1"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Disponibilidad de un auto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/autos/1/disponibilidad",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "autos",
+                "1",
+                "disponibilidad"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Ocupación de la flota",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/autos/ocupacion",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "autos",
+                "ocupacion"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Cotizar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/autos/1/cotizacion?desde=2026-12-05&hasta=2026-12-08",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "autos",
+                "1",
+                "cotizacion"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "2026-12-05"
+                },
+                {
+                  "key": "hasta",
+                  "value": "2026-12-08"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Error: más de 30 días",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/autos/1/cotizacion?desde=2026-12-05&hasta=2027-01-10",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "autos",
+                "1",
+                "cotizacion"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "2026-12-05"
+                },
+                {
+                  "key": "hasta",
+                  "value": "2027-01-10"
+                }
+              ]
+            },
+            "description": "Responde 400 con {error}"
+          }
+        },
+        {
+          "name": "Error: auto inexistente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/autos/999999",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "autos",
+                "999999"
+              ]
+            },
+            "description": "Responde 404"
+          }
+        },
+        {
+          "name": "Reglas del negocio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/reglas",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "reglas"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Interna (microservicio)",
+      "item": [
+        {
+          "name": "Reservas de un cliente SIN clave (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/interno/clientes/cliente/reservas",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "interno",
+                "clientes",
+                "cliente",
+                "reservas"
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Reservas de un cliente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Clave-Servicio",
+                "value": "{{claveServicio}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/interno/clientes/cliente/reservas?filtro=todas",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "interno",
+                "clientes",
+                "cliente",
+                "reservas"
+              ],
+              "query": [
+                {
+                  "key": "filtro",
+                  "value": "todas"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Detalle de una reserva",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Clave-Servicio",
+                "value": "{{claveServicio}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/interno/clientes/cliente/reservas/1",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "interno",
+                "clientes",
+                "cliente",
+                "reservas",
+                "1"
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Microservicio asistente",
+      "item": [
+        {
+          "name": "Estado del microservicio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{asistente}}/api/estado",
+              "host": [
+                "{{asistente}}"
+              ],
+              "path": [
+                "api",
+                "estado"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Enviar mensaje",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Clave-Servicio",
+                "value": "{{claveServicio}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"cliente\",\n  \"mensaje\": \"Quiero un auto para mañana por 3 días y tengo S/ 350 en total\"\n}"
+            },
+            "url": {
+              "raw": "{{asistente}}/api/asistente/conversaciones",
+              "host": [
+                "{{asistente}}"
+              ],
+              "path": [
+                "api",
+                "asistente",
+                "conversaciones"
+              ]
+            },
+            "description": "Normalmente lo llama AutoRent; aquí se prueba directo. Para continuar la conversación, copie el campo estado de la respuesta en el siguiente envío."
+          }
+        }
+      ]
+    }
+  ]
+}
