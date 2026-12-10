@@ -1,16 +1,23 @@
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap");
 /* Estilos generales de AutoRent: navegacion, formularios, tablas y tarjetas. */
 :root {
-    --ink:#1f2937;
-    --muted:#667085;
-    --navy:#142b4a;
-    --blue:#1d5b91;
-    --blue2:#2879b9;
-    --line:#e2e8f0;
-    --bg:#f5f7fa;
+    --ink:#1b2830;
+    --muted:#5b6a73;
+    --navy:#17252e;
+    --asfalto:#17252e;
+    --asfalto2:#22343f;
+    --blue:#0b6b6b;
+    --blue2:#0e8584;
+    --teal-claro:#e3f1f0;
+    --senal:#f2b705;
+    --line:#d8dfe3;
+    --bg:#eef1f3;
     --white:#fff;
-    --green:#16794b;
-    --red:#b42318;
-    --orange:#b45309}
+    --green:#1e7b4f;
+    --red:#b3261e;
+    --orange:#a65d00;
+    --radio:8px;
+    --fuente:"Archivo",system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
 
 * {
     box-sizing:border-box}
@@ -19,7 +26,7 @@ body {
     margin:0;
     background:var(--bg);
     color:var(--ink);
-    font-family:Arial,Helvetica,sans-serif;
+    font-family:var(--fuente);
     font-size:15px;
     line-height:1.5}
 
@@ -695,3 +702,348 @@ input.codigo {font-size:1.6rem;letter-spacing:.5rem;text-align:center;font-weigh
 .pasos-telegram { padding-left: 1.2rem; line-height: 1.7; }
 .status { display:inline-block; padding:4px 9px; border-radius:20px; font-size:12px; font-weight:700; background:#eef2f6; white-space:nowrap; }
 .status.red { background:#fdecec; color:#a32020; }
+
+
+/* =====================================================================
+   Diseño Unidad 3: identidad "carretera" de AutoRent.
+   Asfalto oscuro, verde Caplina para las acciones y amarillo de señal vial
+   solo para la línea del carril y el foco del teclado.
+   ===================================================================== */
+body {
+    font-size:15.5px;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased}
+
+h1,h2,h3,.brand,.price,.stat strong {
+    font-family:var(--fuente);
+    font-stretch:112%;
+    letter-spacing:-.01em}
+
+h1 {font-size:clamp(26px,3.2vw,34px);font-weight:800;color:var(--asfalto)}
+h2 {font-size:20px;font-weight:750;color:var(--asfalto)}
+h3 {font-size:17px;font-weight:700;color:var(--asfalto)}
+
+a {color:var(--blue);text-underline-offset:3px}
+a:hover {text-decoration:underline}
+
+:focus-visible {
+    outline:3px solid var(--senal);
+    outline-offset:2px;
+    border-radius:4px}
+
+/* ---- Barra de navegación con la línea del carril ---- */
+.navbar {
+    position:sticky;
+    top:0;
+    z-index:15;
+    background:var(--asfalto);
+    min-height:62px;
+    gap:28px;
+    border-bottom:0;
+    box-shadow:none;
+    background-image:repeating-linear-gradient(90deg,var(--senal) 0 34px,transparent 34px 58px);
+    background-size:100% 3px;
+    background-repeat:no-repeat;
+    background-position:0 100%}
+
+.brand {
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    font-size:22px;
+    font-weight:800;
+    letter-spacing:0;
+    color:#fff}
+
+.brand-marca {
+    width:30px;
+    height:30px;
+    flex:0 0 auto}
+
+.navlinks {gap:4px}
+
+.navlinks a,.navuser a,.navuser span {
+    color:#c9d5db;
+    font-size:14px;
+    font-weight:500}
+
+.navlinks a {
+    padding:7px 10px;
+    border-radius:6px}
+
+.navlinks a:hover,.navuser a:hover {
+    color:#fff;
+    background:var(--asfalto2);
+    text-decoration:none}
+
+.navuser strong {color:#fff;font-weight:600}
+
+.navuser a[href$="/registro"] {
+    color:var(--asfalto);
+    background:var(--senal);
+    padding:7px 12px;
+    border-radius:6px;
+    font-weight:700}
+
+.navuser a[href$="/registro"]:hover {background:#ffc928;color:var(--asfalto)}
+
+.link-button {
+    color:#c9d5db;
+    border:1px solid #3a4e5a;
+    border-radius:6px;
+    padding:5px 12px}
+
+.link-button:hover {color:#fff;border-color:#c9d5db}
+
+/* ---- Contenedores ---- */
+.container {margin:32px auto 48px}
+
+.panel {
+    border:1px solid var(--line);
+    border-radius:var(--radio);
+    box-shadow:none;
+    padding:26px 28px}
+
+.narrow .panel {margin-top:40px}
+
+.eyebrow {
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:.06em;
+    color:var(--blue);
+    margin-bottom:6px}
+
+/* ---- Portada: la carretera ---- */
+.hero {
+    position:relative;
+    overflow:hidden;
+    background:var(--asfalto);
+    border-radius:12px;
+    padding:52px 48px 64px;
+    color:#fff}
+
+.hero::after {
+    content:"";
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:26px;
+    height:4px;
+    background:repeating-linear-gradient(90deg,var(--senal) 0 48px,transparent 48px 84px);
+    animation:carril 2.4s linear 1}
+
+.hero > * {position:relative}
+
+.hero h1 {
+    font-size:clamp(30px,4.4vw,46px);
+    font-stretch:118%;
+    line-height:1.05;
+    color:#fff;
+    max-width:14ch}
+
+.hero p {color:#c9d5db;font-size:17px;max-width:52ch}
+
+.hero .eyebrow {color:var(--senal)}
+
+@keyframes carril {
+    from {background-position:-168px 0}
+    to {background-position:0 0}}
+
+@media (prefers-reduced-motion:reduce) {
+    .hero::after {animation:none}}
+
+/* ---- Botones ---- */
+.btn {
+    border-radius:7px;
+    padding:11px 18px;
+    font-weight:700;
+    font-size:14.5px;
+    transition:background-color .15s,border-color .15s,color .15s}
+
+.btn:hover {filter:none}
+
+.btn.primary {background:var(--blue);color:#fff}
+.btn.primary:hover {background:#085757}
+
+.btn.secondary {background:#e6ebee;color:var(--asfalto);border-color:#cfd8dd}
+.btn.secondary:hover {background:#dbe2e6}
+
+.btn.outline {background:#fff;border-color:var(--blue);color:var(--blue)}
+.btn.outline:hover {background:var(--teal-claro)}
+
+.btn.light {background:var(--senal);color:var(--asfalto)}
+.btn.light:hover {background:#ffc928}
+
+.btn.danger-btn {background:#fff;border-color:#e8b4b0;color:var(--red)}
+.btn.danger-btn:hover {background:#fdf0ef}
+
+.btn.small {padding:6px 10px;font-size:12.5px}
+
+/* ---- Formularios ---- */
+.form-grid label {font-size:13.5px;font-weight:600;color:var(--asfalto)}
+
+.form-grid input,.form-grid select,.form-grid textarea,.mini-form input,.mini-form select,.filtros input,.filtros select {
+    border:1px solid #bcc7cd;
+    border-radius:7px;
+    padding:11px 12px;
+    background:#fff;
+    transition:border-color .15s,box-shadow .15s}
+
+.form-grid input:focus,.form-grid select:focus,.form-grid textarea:focus,.mini-form input:focus,.mini-form select:focus,.filtros input:focus,.filtros select:focus {
+    outline:none;
+    border-color:var(--blue);
+    box-shadow:0 0 0 3px rgba(11,107,107,.18)}
+
+.form-grid button.btn {justify-self:start;min-width:160px}
+.form-grid.single button.btn {justify-self:stretch}
+
+/* ---- Avisos ---- */
+.alert {border-radius:7px;font-weight:600;border-left-width:4px}
+.alert.success {background:#e9f5ee;color:#175f3d;border:1px solid #bfe0cc;border-left:4px solid var(--green)}
+.alert.danger {background:#fcefee;color:#912018;border:1px solid #f0c6c2;border-left:4px solid var(--red)}
+
+.notice {background:var(--teal-claro);border-left:4px solid var(--blue);color:#13403f;border-radius:6px}
+
+/* ---- Vehículos ---- */
+.section-head {margin:34px 0 18px}
+.section-head h2 {margin:0}
+
+.vehicle-grid {grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+
+.vehicle-card {
+    border:1px solid var(--line);
+    border-radius:10px;
+    display:flex;
+    flex-direction:column;
+    transition:border-color .15s}
+
+.vehicle-card:hover {border-color:#9fb1ba}
+
+.vehicle-media,.vehicle-media img,.vehicle-media .vehicle-placeholder {height:170px}
+.vehicle-media {background:#dfe6ea}
+
+.vehicle-content {padding:18px 18px 20px;display:flex;flex-direction:column;flex:1}
+.vehicle-content h3 {margin-bottom:2px}
+.vehicle-content .muted {font-size:13.5px;margin-bottom:6px}
+.vehicle-content .btn {margin-top:auto;align-self:flex-start}
+
+.price {
+    font-size:22px;
+    font-weight:800;
+    color:var(--asfalto);
+    margin:10px 0 14px;
+    font-variant-numeric:tabular-nums}
+
+/* ---- Accesos del personal ---- */
+.cards {gap:16px}
+
+.stat-card {
+    border:1px solid var(--line);
+    border-left:4px solid var(--blue);
+    border-radius:8px;
+    padding:20px 22px;
+    transition:border-color .15s,background-color .15s}
+
+.stat-card:hover {background:#fbfcfc;border-color:#9fb1ba;border-left-color:var(--senal);text-decoration:none}
+.stat-card strong {font-size:17px;font-stretch:108%;color:var(--asfalto)}
+
+/* ---- Indicadores ---- */
+.stats-grid {gap:14px}
+.stat {border-radius:8px;padding:18px 20px}
+.stat span {font-size:13px}
+.stat strong {font-size:28px;font-weight:800;color:var(--asfalto);font-variant-numeric:tabular-nums}
+.money-grid .stat strong {color:var(--green)}
+.stat.alerta {border-color:#f0c6c2;background:#fdf6f5}
+
+/* ---- Tablas ---- */
+.table-wrap {border-radius:8px;border:1px solid var(--line)}
+table {font-size:13.5px}
+th,td {padding:12px 14px}
+th {
+    background:#f3f6f7;
+    color:var(--asfalto);
+    font-weight:700;
+    font-size:12.5px;
+    border-bottom:2px solid var(--line)}
+tbody tr:hover td {background:#f8fafa}
+td {font-variant-numeric:tabular-nums}
+
+/* ---- Estados ---- */
+.status,td .status {padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;background:#e9eef0;color:#3c4d56}
+.status.green {background:#e5f4ec;color:#175f3d}
+.status.orange {background:#fff3dc;color:#7a4500}
+.status.gray {background:#eceff1;color:#56646c}
+.status.red {background:#fcebea;color:#912018}
+
+.empty {border:1px dashed #a9b8c0;border-radius:8px;background:#fafbfb}
+
+/* ---- Pago ---- */
+.pago-resumen div {background:#f6f8f9;border-radius:8px}
+.pago-resumen strong {font-size:19px;font-variant-numeric:tabular-nums}
+.pago-opcion {border-radius:10px}
+
+/* ---- Línea de tiempo de la reserva ---- */
+.linea-tiempo {border-left:3px dashed #b7c4cb}
+.lt-estado {background:var(--teal-claro);color:#13403f}
+
+/* ---- Acceso (login, registro, recuperar) ---- */
+.narrow .panel h1 {font-size:28px;margin-bottom:18px}
+.btn.google {border:1px solid #bcc7cd;border-radius:7px;font-weight:600}
+.separador {color:var(--muted)}
+input.codigo {letter-spacing:.45rem;font-stretch:110%}
+
+/* ---- Asistente virtual ---- */
+#abrir-asesor {background:var(--asfalto);color:#fff;border:2px solid var(--senal);font-weight:700}
+#abrir-asesor:hover {background:var(--asfalto2)}
+.asesor-cabecera {background:var(--asfalto);border-bottom:3px solid var(--senal)}
+.asesor-pregunta {background:var(--teal-claro)}
+.asesor-oferta {border-left:4px solid var(--blue)}
+
+/* ---- Teléfono ---- */
+@media (max-width:850px) {
+    .navbar {position:static}
+    .navlinks {gap:2px}
+    .hero {padding:38px 28px 58px}
+}
+
+@media (max-width:600px) {
+    .panel {padding:20px}
+    .hero {padding:30px 22px 54px}
+    .hero::after {bottom:20px}
+    .vehicle-content .btn {align-self:stretch}
+}
+
+@media print {
+    .navbar,.hero::after,#asistente-alquiler {display:none !important}
+}
+
+/* Formularios de acceso: columna angosta y centrada. */
+.narrow .panel:has(> form.form-grid.single) {max-width:480px;margin-left:auto;margin-right:auto}
+.panel > p.muted.center {margin:14px 0 0}
+.panel > p.muted.center + p.muted.center {margin-top:6px}
+
+/* Barra en dos filas: marca y usuario arriba, secciones abajo (caben todas las del administrador). */
+.navbar {
+    display:grid;
+    grid-template-columns:auto 1fr;
+    align-items:center;
+    row-gap:0;
+    padding:0 max(24px,calc((100% - 1180px)/2));
+    padding-bottom:3px}
+.navbar .brand {padding:14px 0}
+.navuser {justify-self:end}
+.navlinks {
+    grid-column:1/-1;
+    order:3;
+    flex-wrap:wrap;
+    gap:2px;
+    margin:0 -10px;
+    padding:2px 0 8px}
+.navlinks a {padding:6px 10px}
+@media (max-width:850px) {
+    .navlinks {margin:0 -8px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+    .navlinks a {white-space:nowrap}
+}
+.navuser a,.navuser span {white-space:nowrap}
+.vehicle-media img[src*="ilustracion.svg"] {object-fit:contain}
+@media (max-width:600px) {.navuser {gap:8px} .navuser a[href$="/registro"] {padding:6px 10px}}
