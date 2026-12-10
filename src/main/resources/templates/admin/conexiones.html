@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!-- Administración: estado de los servicios externos (se revisan al abrir la página). -->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conexiones | AutoRent</title>
+<link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navbar :: navbar}">
+</div>
+<main class="container">
+<div class="section-head">
+<div>
+<p class="eyebrow">ADMINISTRACIÓN</p>
+<h1>Conexiones</h1>
+<p class="muted">Estado de los servicios externos, revisado el <span th:text="${#temporals.format(revisadoEn,'dd/MM/yyyy HH:mm:ss')}">hoy</span>. Las claves nunca se muestran.</p>
+</div>
+<a class="btn outline" th:href="@{/admin/conexiones}">Volver a revisar</a>
+</div>
+    <section class="panel">
+        <div class="table-wrap">
+        <table>
+            <thead><tr><th>Servicio</th><th>Para qué se usa</th><th>Estado</th><th>Detalle</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${conexiones}">
+                <td><strong th:text="${c.servicio}">Servicio</strong></td>
+                <td th:text="${c.para}">Uso</td>
+                <td><span class="status" th:classappend="${c.estado.color}" th:text="${c.estado.etiqueta}">Estado</span></td>
+                <td class="muted" th:text="${c.detalle}">Detalle</td>
+            </tr>
+            </tbody>
+        </table>
+        </div>
+        <p class="muted"><small><strong>Conectado:</strong> respondió bien ahora mismo. <strong>Sin configurar:</strong> falta su variable en Railway; el sistema funciona sin esa función.
+            <strong>Error:</strong> está configurado pero no respondió o rechazó la clave.</small></p>
+    </section>
+</main>
+</body>
+</html>

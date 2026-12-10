@@ -11,7 +11,8 @@ import pe.edu.upt.autorent.modelo.ResultadoCobro;
 public interface PagoEnLineaUseCase {
     /** Datos que necesita la pantalla de pago. */
     record DatosCheckout(Pago pago, Reserva reserva, boolean payPalDisponible, String payPalClientId,
-                         String payPalMoneda, BigDecimal montoPayPal, String nombrePasarelaTarjeta, String nombrePasarelaYape) { }
+                         String payPalMoneda, BigDecimal montoPayPal, String nombrePasarelaTarjeta, String nombrePasarelaYape,
+                         boolean conTarjeta, boolean conYape) { }
 
     /** ¿Está configurado PayPal Sandbox? (si no, solo se ofrece la pasarela de tarjeta de prueba). */
     boolean payPalDisponible();

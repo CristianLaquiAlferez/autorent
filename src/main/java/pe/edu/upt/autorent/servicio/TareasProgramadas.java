@@ -20,8 +20,25 @@ public class TareasProgramadas {
     private static final Logger log = LoggerFactory.getLogger(TareasProgramadas.class);
     private final ReservaUseCase reservas;
     private final AutoUseCase autos;
+    private final pe.edu.upt.autorent.servicio.contrato.TelegramUseCase telegram;
 
-    public TareasProgramadas(ReservaUseCase reservas, AutoUseCase autos) { this.reservas = reservas; this.autos = autos; }
+    public TareasProgramadas(ReservaUseCase reservas, AutoUseCase autos, pe.edu.upt.autorent.servicio.contrato.TelegramUseCase telegram) {
+        this.reservas = reservas; this.autos = autos; this.telegram = telegram;
+    }
+
+    /**
+     * Recordatorios por Telegram del recojo y la devolución del día siguiente. Corre cada hora de 8:00 a 20:00
+     * (hora de Lima); cada recordatorio se envía una sola vez aunque la tarea corra varias veces o el sistema se reinicie.
+     */
+    @Scheduled(cron = "${autorent.telegram.recordatorios-cron:0 0 8-20 * * *}", zone = "America/Lima")
+    public void recordatoriosTelegram() {
+        try {
+            int n = telegram.enviarRecordatorios();
+            if (n > 0) log.info("Recordatorios de Telegram enviados: {}", n);
+        } catch (RuntimeException ex) {
+            log.warn("Error al enviar recordatorios de Telegram: {}", ex.getMessage());
+        }
+    }
 
     @Scheduled(initialDelayString = "${autorent.tareas.retraso-inicial-ms:60000}", fixedDelayString = "${autorent.tareas.intervalo-ms:300000}")
     public void ejecutar() {

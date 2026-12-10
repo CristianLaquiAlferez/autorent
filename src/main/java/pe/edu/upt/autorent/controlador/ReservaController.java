@@ -41,9 +41,13 @@ public class ReservaController {
     @Value("${autorent.yape.numero:999000000}") private String yapeNegocio;
     @Value("${autorent.yape.titular:AutoRent}") private String titularYape;
 
+    private final pe.edu.upt.autorent.servicio.MetodosPagoHabilitados metodosHabilitados;
+
     public ReservaController(AutoUseCase autos, ReservaUseCase reservas, PagoEnLineaUseCase pagosEnLinea,
-                             ComprobanteUseCase comprobantes, ConsultaReservaUseCase consultas, Clock reloj) {
+                             ComprobanteUseCase comprobantes, ConsultaReservaUseCase consultas, Clock reloj,
+                             pe.edu.upt.autorent.servicio.MetodosPagoHabilitados metodosHabilitados) {
         this.reloj = reloj;
+        this.metodosHabilitados = metodosHabilitados;
         this.autos = autos; this.reservas = reservas; this.pagosEnLinea = pagosEnLinea; this.comprobantes = comprobantes;
         this.consultas = consultas;
     }
@@ -63,8 +67,7 @@ public class ReservaController {
 
     /** Métodos que puede elegir el cliente en la web (PayPal solo si está configurado). */
     private List<MetodoPago> metodosDisponibles() {
-        return Arrays.stream(MetodoPago.values())
-                .filter(m -> m != MetodoPago.PAYPAL || pagosEnLinea.payPalDisponible()).toList();
+        return metodosHabilitados.paraClienteWeb(pagosEnLinea.payPalDisponible());
     }
 
     /** Formulario de reserva de un vehículo; muestra el número Yape de la empresa. */

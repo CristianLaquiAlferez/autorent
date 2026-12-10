@@ -18,8 +18,12 @@ import pe.edu.upt.autorent.servicio.contrato.UsuarioUseCase;
 @Controller
 public class CuentaController {
     private final UsuarioUseCase usuarios;
+    private final pe.edu.upt.autorent.servicio.contrato.TelegramUseCase telegram;
 
-    public CuentaController(UsuarioUseCase usuarios) { this.usuarios = usuarios; }
+    public CuentaController(UsuarioUseCase usuarios, pe.edu.upt.autorent.servicio.contrato.TelegramUseCase telegram) {
+        this.usuarios = usuarios;
+        this.telegram = telegram;
+    }
 
     @GetMapping("/mi-cuenta") public String verDatos(Authentication auth, Model model) {
         Usuario u = usuarios.buscarPorUsername(auth.getName()).orElseThrow();
@@ -29,6 +33,8 @@ public class CuentaController {
         model.addAttribute("accion", "/mi-cuenta");
         model.addAttribute("volver", "/mis-reservas");
         model.addAttribute("soloContacto", true);
+        model.addAttribute("telegramActivo", telegram.activo());
+        model.addAttribute("telegramVinculado", telegram.activo() && telegram.vinculado(auth.getName()));
         return "usuarios/editar";
     }
 
@@ -45,6 +51,22 @@ public class CuentaController {
             form.setNombres(u.nombres()); form.setApellidos(u.apellidos()); form.setDocumento(u.documento());
             flash.addFlashAttribute("form", form);
         }
+        return "redirect:/mi-cuenta";
+    }
+
+    /** Abre Telegram con un enlace de un solo uso (15 minutos); al pulsar "Iniciar", el bot vincula la cuenta. */
+    @PostMapping("/mi-cuenta/telegram/vincular") public String vincularTelegram(Authentication auth, RedirectAttributes flash) {
+        try {
+            return "redirect:" + telegram.enlaceVinculacion(auth.getName());
+        } catch (IllegalArgumentException ex) {
+            flash.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/mi-cuenta";
+        }
+    }
+
+    @PostMapping("/mi-cuenta/telegram/desvincular") public String desvincularTelegram(Authentication auth, RedirectAttributes flash) {
+        telegram.desvincular(auth.getName());
+        flash.addFlashAttribute("ok", "Desvinculaste Telegram. Ya no recibirás avisos allí.");
         return "redirect:/mi-cuenta";
     }
 }

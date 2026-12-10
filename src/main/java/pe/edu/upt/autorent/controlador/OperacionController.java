@@ -42,8 +42,12 @@ public class OperacionController {
     // Datos de la cuenta Yape de la empresa, leídos de application.properties.
     @Value("${autorent.yape.numero:999000000}") private String yapeNegocio;
     @Value("${autorent.yape.titular:AutoRent}") private String titularYape;
+    private final pe.edu.upt.autorent.servicio.MetodosPagoHabilitados metodosHabilitados;
+
     public OperacionController(ReservaUseCase reservas, AutoUseCase autos, UsuarioUseCase usuarios,
-                               ConsultaReservaUseCase consultas, Clock reloj) {
+                               ConsultaReservaUseCase consultas, Clock reloj,
+                               pe.edu.upt.autorent.servicio.MetodosPagoHabilitados metodosHabilitados) {
+        this.metodosHabilitados = metodosHabilitados;
         this.reservas = reservas; this.autos = autos; this.usuarios = usuarios; this.consultas = consultas; this.reloj = reloj;
     }
 
@@ -97,6 +101,7 @@ public class OperacionController {
         model.addAttribute("saldos", reservas.calcularSaldos(listaReservas, listaPagos));
         model.addAttribute("cancelables", reservas.reservasAnulablesPorPersonal(listaReservas));
         model.addAttribute("fechaHoy", LocalDate.now(reloj));
+        model.addAttribute("metodosMostrador", metodosHabilitados.paraMostrador());
         return "operaciones/reservas";
     }
 
@@ -109,7 +114,7 @@ public class OperacionController {
         model.addAttribute("fechaMaxima", hoy.plusDays(pe.edu.upt.autorent.modelo.ReglasAlquiler.MAXIMO_DIAS_ANTICIPACION));
         model.addAttribute("clientes", usuarios.listarPorRol(Rol.CLIENTE).stream().filter(u -> u.activo()).toList());
         model.addAttribute("autos", autos.listarReservables());
-        model.addAttribute("metodos", List.of(MetodoPago.EFECTIVO, MetodoPago.YAPE)); // en mostrador no hay pasarela
+        model.addAttribute("metodos", metodosHabilitados.paraMostrador()); // en mostrador no hay pasarela
         model.addAttribute("yapeNegocio", yapeNegocio);
         model.addAttribute("titularYape", titularYape);
         return "operaciones/reserva-presencial";
@@ -224,7 +229,9 @@ public class OperacionController {
         try {
             reservas.registrarPagoSaldo(id, form.getMonto(), form.getMetodo(), form.getTelefonoYape(),
                     form.getCodigoOperacion(), form.getTelefonoDevolucion(), auth.getName());
-            flash.addFlashAttribute("ok", "Pago registrado. Si es Yape, valide el comprobante antes de entregar el vehículo.");
+            flash.addFlashAttribute("ok", form.getMetodo() == pe.edu.upt.autorent.modelo.MetodoPago.YAPE
+                    ? "Pago registrado. Valide el Yape en la cuenta de la empresa antes de entregar el vehículo."
+                    : "Pago registrado y confirmado.");
         } catch (IllegalArgumentException ex) { flash.addFlashAttribute("error", ex.getMessage()); }
         return "redirect:/operaciones/reservas";
     }

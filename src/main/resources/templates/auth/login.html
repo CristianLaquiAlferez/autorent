@@ -16,7 +16,7 @@
 </div>
     <section class="panel">
         <h1>Iniciar sesión</h1>
-        <div class="alert danger" th:if="${param.error}">Usuario o contraseña incorrectos, o cuenta desactivada.</div>
+        <div class="alert danger" th:if="${param.error}">Usuario, correo o contraseña incorrectos, o cuenta desactivada.</div>
         <div class="alert danger" th:if="${param.captcha}">Marca la casilla "No soy un robot" para ingresar.</div>
         <div class="alert danger" th:if="${param.google_error}">No se pudo ingresar con Google. Inténtalo otra vez o usa tu usuario y contraseña.</div>
         <div class="alert success" th:if="${param.logout}">Sesión cerrada correctamente.</div>
@@ -25,7 +25,7 @@
         <div class="alert success" th:if="${param.verificado}">¡Correo verificado! Ya puedes iniciar sesión.</div>
         <div class="alert success" th:if="${param.restablecida}">Contraseña actualizada. Ingresa con tu nueva contraseña.</div>
         <form th:action="@{/login}" method="post" class="form-grid single">
-            <label>Usuario<input type="text" name="username" required autofocus autocomplete="username">
+            <label>Usuario o correo<input type="text" name="username" required autofocus autocomplete="username" maxlength="120" placeholder="tu usuario o tu correo">
 </label>
             <label>Contraseña<input type="password" name="password" required autocomplete="current-password">
 </label>

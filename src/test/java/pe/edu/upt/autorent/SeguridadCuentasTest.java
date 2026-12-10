@@ -283,4 +283,27 @@ class SeguridadCuentasTest {
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("<script>x</script>"))));
         mvc.perform(get("/login")).andExpect(content().string(org.hamcrest.Matchers.containsString("¿Olvidaste tu contraseña?")));
     }
+
+    @Test
+    void sePuedeIngresarConElCorreoYLaSesionQuedaConElUsuario() throws Exception {
+        String[] d = datos();
+        registroDirecto.registrarCliente(d[0], "Clave1234", "Leo", "Correo", d[1], d[2], d[3], "Tacna");
+        mvc.perform(post("/login").with(csrf()).param("username", d[2].toUpperCase()).param("password", "Clave1234").param("g-recaptcha-response", "ok"))
+                .andExpect(redirectedUrl("/inicio")).andExpect(authenticated().withUsername(d[0]));
+        mvc.perform(post("/login").with(csrf()).param("username", d[2]).param("password", "Mala12345").param("g-recaptcha-response", "ok"))
+                .andExpect(redirectedUrl("/login?error"));
+        mvc.perform(get("/login")).andExpect(content().string(org.hamcrest.Matchers.containsString("Usuario o correo")));
+    }
+
+    @Test
+    void cuentaSinVerificarQueIngresaConCorreoPuedeEscribirElCodigo() throws Exception {
+        String[] d = datos();
+        cuentas.registrarCliente(d[0], "Clave1234", "Lia", "Correo", d[1], d[2], d[3], "Tacna");
+        String codigo = correo.ultimoCodigo(d[2]);
+        mvc.perform(post("/login").with(csrf()).param("username", d[2]).param("password", "Clave1234").param("g-recaptcha-response", "ok"))
+                .andExpect(redirectedUrl("/verificar-correo?usuario=" + d[2].replace("@", "%40")));
+        mvc.perform(post("/verificar-correo").with(csrf()).param("usuario", d[2]).param("codigo", codigo))
+                .andExpect(redirectedUrl("/login?verificado"));
+        assertTrue(cuentas.correoVerificado(d[0]));
+    }
 }

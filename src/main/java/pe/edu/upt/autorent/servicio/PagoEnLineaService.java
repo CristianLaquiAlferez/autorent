@@ -46,12 +46,16 @@ public class PagoEnLineaService implements PagoEnLineaUseCase {
 
     public PagoEnLineaService(PagoRepositoryPort pagos, ReservaRepositoryPort reservas, UsuarioRepositoryPort usuarios,
                               DevolucionRepositoryPort devoluciones, PasarelaTarjetaPort tarjetas, PasarelaYapePort yape, PayPalPort payPal,
-                              ReservaService reglasDeReserva, BitacoraReservas bitacora, Clock reloj) {
+                              ReservaService reglasDeReserva, BitacoraReservas bitacora, Clock reloj,
+                              MetodosPagoHabilitados metodosHabilitados) {
+        this.metodosHabilitados = metodosHabilitados;
         this.pagos = pagos; this.reservas = reservas; this.usuarios = usuarios; this.devoluciones = devoluciones;
         this.tarjetas = tarjetas; this.yape = yape; this.payPal = payPal; this.reglasDeReserva = reglasDeReserva; this.bitacora = bitacora; this.reloj = reloj;
     }
 
     @Override @Transactional(readOnly = true) public boolean payPalDisponible() { return payPal.configurado(); }
+
+    private final MetodosPagoHabilitados metodosHabilitados;
 
     @Override @Transactional(readOnly = true)
     public DatosCheckout prepararCheckout(String username, Long pagoId) {
@@ -59,7 +63,8 @@ public class PagoEnLineaService implements PagoEnLineaUseCase {
         Reserva r = reservas.findById(pago.reservaId()).orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada."));
         boolean conPayPal = payPal.configurado();
         return new DatosCheckout(pago, r, conPayPal, conPayPal ? payPal.clientId() : null, payPal.moneda(),
-                conPayPal ? payPal.convertir(pago.monto()) : null, tarjetas.nombre(), yape.nombre());
+                conPayPal ? payPal.convertir(pago.monto()) : null, tarjetas.nombre(), yape.nombre(),
+                metodosHabilitados.permitido(MetodoPago.TARJETA), metodosHabilitados.permitido(MetodoPago.YAPE_EN_LINEA));
     }
 
     /** Crea un pago de saldo PENDIENTE por todo lo que falta. El cliente elige tarjeta o PayPal en la pantalla de pago. */
@@ -83,6 +88,7 @@ public class PagoEnLineaService implements PagoEnLineaUseCase {
     }
 
     @Override public ResultadoCobro pagarConTarjeta(String username, Long pagoId, DatosTarjeta tarjeta) {
+        if (!metodosHabilitados.permitido(MetodoPago.TARJETA)) throw new IllegalArgumentException(metodosHabilitados.mensajeNoDisponible());
         Pago pago = pagoPendienteDelCliente(username, pagoId);
         Reserva r = reservas.findByIdForUpdate(pago.reservaId()).orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada."));
         pago = pagos.findById(pagoId).orElseThrow();            // relectura después del bloqueo (evita doble cobro)
@@ -101,6 +107,7 @@ public class PagoEnLineaService implements PagoEnLineaUseCase {
     }
 
     @Override public ResultadoCobro pagarConYape(String username, Long pagoId, String celular, String codigoAprobacion) {
+        if (!metodosHabilitados.permitido(MetodoPago.YAPE_EN_LINEA)) throw new IllegalArgumentException(metodosHabilitados.mensajeNoDisponible());
         Pago pago = pagoPendienteDelCliente(username, pagoId);
         Reserva r = reservas.findByIdForUpdate(pago.reservaId()).orElseThrow(() -> new IllegalArgumentException("Reserva no encontrada."));
         pago = pagos.findById(pagoId).orElseThrow();            // relectura después del bloqueo (evita doble cobro)

@@ -24,8 +24,11 @@ public class CustomUserDetailsService implements UserDetailsService {
         this.verificaciones = verificaciones;
     }
 
-    @Override public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        Usuario u = usuarios.findByUsername(username)
+    /** Se puede ingresar con el usuario o con el correo de la cuenta. La sesión siempre queda con el usuario. */
+    @Override public UserDetails loadUserByUsername(String usuarioOCorreo) throws UsernameNotFoundException {
+        String dato = usuarioOCorreo == null ? "" : usuarioOCorreo.strip();
+        Usuario u = usuarios.findByUsername(dato)
+                .or(() -> dato.contains("@") ? usuarios.findByCorreo(dato) : java.util.Optional.empty())
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado"));
         return User.withUsername(u.username()).password(u.passwordHash()).roles(u.rol().name())
                 .disabled(!u.activo()).credentialsExpired(!verificaciones.correoVerificado(u.id())).build();

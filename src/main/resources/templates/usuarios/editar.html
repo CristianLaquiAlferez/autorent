@@ -41,6 +41,27 @@
 </div>
     </form>
 </section>
+    <section class="panel telegram" th:if="${soloContacto != null and soloContacto and telegramActivo}">
+        <h2>Avisos por Telegram</h2>
+        <div th:if="${telegramVinculado}">
+            <p><span class="status green">Vinculado</span> Recibes en Telegram un aviso en cada paso de tus reservas y recordatorios del recojo y la devolución.</p>
+            <form th:action="@{/mi-cuenta/telegram/desvincular}" method="post">
+                <button class="btn outline" type="submit">Desvincular Telegram</button>
+            </form>
+        </div>
+        <div th:unless="${telegramVinculado}">
+            <p>Recibe en Telegram avisos de tus reservas: creación, pagos, entrega, recepción, cancelaciones, devoluciones y recordatorios.</p>
+            <ol class="muted pasos-telegram">
+                <li>Pulsa <strong>Vincular Telegram</strong>: se abrirá nuestro bot.</li>
+                <li>En Telegram pulsa <strong>Iniciar</strong> (o <em>Start</em>).</li>
+                <li>Listo: el bot te confirmará que tu cuenta quedó vinculada.</li>
+            </ol>
+            <form th:action="@{/mi-cuenta/telegram/vincular}" method="post" target="_blank">
+                <button class="btn primary" type="submit">Vincular Telegram</button>
+            </form>
+            <p class="muted"><small>El enlace es de un solo uso y vence en 15 minutos. Cuando termines en Telegram, recarga esta página.</small></p>
+        </div>
+    </section>
 </main>
 </body>
 </html>

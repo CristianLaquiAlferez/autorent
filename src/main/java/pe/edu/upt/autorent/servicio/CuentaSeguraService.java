@@ -60,8 +60,7 @@ public class CuentaSeguraService implements CuentaSeguraUseCase {
     }
 
     @Override @Transactional(readOnly = true) public boolean correoVerificado(String username) {
-        return usuarios.findByUsername(username == null ? "" : username.strip())
-                .map(u -> verificaciones.correoVerificado(u.id())).orElse(true);
+        return porUsuarioOCorreo(username).map(u -> verificaciones.correoVerificado(u.id())).orElse(true);
     }
 
     @Override @Transactional public void reenviarCodigoVerificacion(String username) {
@@ -119,8 +118,15 @@ public class CuentaSeguraService implements CuentaSeguraUseCase {
 
     // ---------------------------------------------------------------------------------------------
 
+    /** En el ingreso se puede escribir el usuario o el correo; aquí se acepta cualquiera de los dos. */
+    private java.util.Optional<Usuario> porUsuarioOCorreo(String dato) {
+        String d = dato == null ? "" : dato.strip();
+        java.util.Optional<Usuario> u = usuarios.findByUsername(d);
+        return u.isPresent() || !d.contains("@") ? u : usuarios.findByCorreo(d.toLowerCase(java.util.Locale.ROOT));
+    }
+
     private Usuario pendiente(String username) {
-        Usuario u = usuarios.findByUsername(username == null ? "" : username.strip())
+        Usuario u = porUsuarioOCorreo(username)
                 .orElseThrow(() -> new IllegalArgumentException("No encontramos esa cuenta. Vuelve a iniciar sesión."));
         if (verificaciones.correoVerificado(u.id())) throw new IllegalArgumentException("Tu correo ya está verificado. Ya puedes iniciar sesión.");
         return u;

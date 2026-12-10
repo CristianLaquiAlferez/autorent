@@ -54,7 +54,7 @@ class CuentasPresentacionTest {
                 .filter(r -> r.cliente().username().startsWith("demo."))
                 .map(Reserva::estado).collect(Collectors.toSet());
         assertEquals(Set.of(EstadoReserva.FINALIZADA, EstadoReserva.EN_CURSO, EstadoReserva.CONFIRMADA,
-                EstadoReserva.PENDIENTE_VALIDACION, EstadoReserva.CANCELADA), estados);
+                EstadoReserva.PENDIENTE_PAGO, EstadoReserva.CANCELADA), estados);
         assertTrue(reservas.listarDevoluciones().stream()
                 .anyMatch(d -> d.estado().name().equals("PENDIENTE")), "la reserva cancelada deja una devolución pendiente");
     }

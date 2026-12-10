@@ -44,6 +44,23 @@ public class RecaptchaGoogleAdapter implements CaptchaPort {
     @Override public boolean activo() { return !claveSitio.isBlank() && !claveSecreta.isBlank(); }
     @Override public String claveSitio() { return claveSitio; }
 
+    /** Envía una respuesta de prueba: si Google contesta "invalid-input-secret", la clave secreta está mal. */
+    @Override public String probarConexion() {
+        try {
+            String formulario = "secret=" + URLEncoder.encode(claveSecreta, StandardCharsets.UTF_8) + "&response=prueba-conexion";
+            HttpRequest solicitud = HttpRequest.newBuilder(URI.create(ENDPOINT)).timeout(Duration.ofSeconds(6))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(formulario)).build();
+            JsonNode cuerpo = json.readTree(http.send(solicitud, HttpResponse.BodyHandlers.ofString()).body());
+            return cuerpo.path("error-codes").toString().contains("invalid-input-secret") ? "Google rechazó la clave secreta." : null;
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return "Google no respondió.";
+        } catch (Exception ex) {
+            return "Google no respondió.";
+        }
+    }
+
     @Override public boolean verificar(String respuesta, String ipCliente) {
         if (!activo()) return true;
         if (respuesta == null || respuesta.isBlank() || respuesta.length() > 4000) return false;

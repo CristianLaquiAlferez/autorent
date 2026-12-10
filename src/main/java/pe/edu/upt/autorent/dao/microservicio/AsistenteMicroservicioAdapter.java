@@ -61,4 +61,13 @@ public class AsistenteMicroservicioAdapter implements AsistenteRemotoPort {
             throw new IllegalStateException("El asistente no está disponible.", ex);
         }
     }
+
+    @Override public Boolean geminiConfigurado() {
+        try {
+            JsonNode r = http.get().uri("/api/estado").retrieve().body(JsonNode.class);
+            return r != null && r.path("geminiConfigurado").asBoolean(false);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
 }

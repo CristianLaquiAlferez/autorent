@@ -66,10 +66,10 @@ public class DatosDemostracion {
             intentar("confirmada con saldo", autos, a -> reservas.crearReservaPresencial(ana.id(), a.id(),
                     hoy.plusDays(10), hoy.plusDays(13), porcentaje(total(a, 3), 30), MetodoPago.EFECTIVO,
                     null, null, ana.telefono(), TRABAJADOR));
-            // 4) PENDIENTE: el cliente reservó en la web y pagó el anticipo por Yape; el trabajador debe validarlo.
-            intentar("Yape por validar", autos, a -> reservas.crearReservaOnline(jorge.username(), a.id(),
-                    hoy.plusDays(15), hoy.plusDays(17), porcentaje(total(a, 2), 20), MetodoPago.YAPE,
-                    jorge.telefono(), "DEMO" + (System.currentTimeMillis() % 1_000_000), jorge.telefono()));
+            // 4) PENDIENTE: el cliente reservó en la web y pagará el anticipo en efectivo en la sucursal.
+            intentar("efectivo por pagar", autos, a -> reservas.crearReservaOnline(jorge.username(), a.id(),
+                    hoy.plusDays(15), hoy.plusDays(17), porcentaje(total(a, 2), 20), MetodoPago.EFECTIVO,
+                    null, null, jorge.telefono()));
             // 5) CANCELADA: el personal la anula con motivo; queda una devolución pendiente de completar.
             intentar("cancelada", autos, a -> {
                 Reserva r = reservas.crearReservaPresencial(jorge.id(), a.id(), hoy.plusDays(20), hoy.plusDays(22),

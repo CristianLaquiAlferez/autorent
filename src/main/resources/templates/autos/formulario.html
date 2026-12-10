@@ -48,7 +48,7 @@
             <label>URL de imagen
                 <input type="url" th:field="*{imagenUrl}" maxlength="1000" placeholder="https://ejemplo.com/mi-auto.jpg">
             </label>
-            <label>Seleccionar imagen (JPG, PNG o WEBP; máximo 5 MB)
+            <label>Seleccionar imagen (JPG, PNG o WEBP; máximo 10 MB)
                 <input type="file" name="imagenArchivo" id="imagenArchivo" accept="image/jpeg,image/png,image/webp">
             </label>
             <div id="vistaImagen" class="image-preview" th:style="${imagenActual == null ? 'display:none' : ''}">
@@ -86,8 +86,8 @@
     const foto = archivo.files && archivo.files[0];
     archivo.setCustomValidity('');
     if (foto) {
-      if (foto.size > 5 * 1024 * 1024) {
-        archivo.setCustomValidity('La foto no debe superar 5 MB.');
+      if (foto.size > 10 * 1024 * 1024) {
+        archivo.setCustomValidity('La foto no debe superar 10 MB.');
         archivo.reportValidity();
         return;
       }

@@ -8,4 +8,7 @@ public interface CaptchaPort {
     String claveSitio();
     /** Pregunta a Google si la respuesta del captcha es válida. */
     boolean verificar(String respuesta, String ipCliente);
+
+    /** Prueba la clave secreta con Google. Devuelve null si está bien o el error. */
+    default String probarConexion() { return null; }
 }

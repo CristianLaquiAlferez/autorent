@@ -20,9 +20,11 @@ import java.util.List;
 public class BitacoraReservas {
     private final HistorialReservaRepositoryPort historial;
     private final Clock reloj;
+    private final org.springframework.context.ApplicationEventPublisher eventos;
 
-    public BitacoraReservas(HistorialReservaRepositoryPort historial, Clock reloj) {
-        this.historial = historial; this.reloj = reloj;
+    public BitacoraReservas(HistorialReservaRepositoryPort historial, Clock reloj,
+                            org.springframework.context.ApplicationEventPublisher eventos) {
+        this.historial = historial; this.reloj = reloj; this.eventos = eventos;
     }
 
     /** Anota una acción que cambia el estado de la reserva. */
@@ -30,6 +32,8 @@ public class BitacoraReservas {
                        String usuario, String detalle) {
         historial.save(new EventoReserva(null, reservaId, LocalDateTime.now(reloj), accion, antes, despues,
                 usuario == null || usuario.isBlank() ? EventoReserva.SISTEMA : usuario, detalle));
+        // Los avisos (Telegram) se envían recién cuando la transacción se confirma (nunca por algo que se deshizo).
+        eventos.publishEvent(new pe.edu.upt.autorent.servicio.evento.AccionReservaEvento(reservaId, accion, antes, despues, detalle));
     }
 
     /** Anota una acción que no cambia el estado (por ejemplo, un pago registrado o una boleta emitida). */

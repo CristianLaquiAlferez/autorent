@@ -6,4 +6,9 @@ public interface CorreoPort {
     boolean configurado();
     /** Envía un correo HTML. Lanza IllegalStateException si el proveedor lo rechaza. */
     void enviar(String para, String nombre, String asunto, String html);
+
+    /** Resultado del último envío desde que arrancó el sistema (null si no hubo envíos). */
+    default String ultimoEnvio() { return null; }
+    /** true si el último envío falló. */
+    default boolean ultimoEnvioFallo() { return false; }
 }

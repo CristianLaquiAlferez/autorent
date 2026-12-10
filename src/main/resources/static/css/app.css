@@ -696,3 +696,9 @@ input.codigo {font-size:1.6rem;letter-spacing:.5rem;text-align:center;font-weigh
 .legal h2 { margin-top: 1.4rem; font-size: 1.1rem; }
 .legal ul { padding-left: 1.2rem; line-height: 1.6; }
 .legal-links { font-size: .85rem; margin-top: .3rem; }
+
+/* Avisos por Telegram (Mis datos) */
+.panel.telegram { margin-top: 1rem; }
+.pasos-telegram { padding-left: 1.2rem; line-height: 1.7; }
+.status { display:inline-block; padding:4px 9px; border-radius:20px; font-size:12px; font-weight:700; background:#eef2f6; white-space:nowrap; }
+.status.red { background:#fdecec; color:#a32020; }

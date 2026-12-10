@@ -23,6 +23,10 @@
 
     abrir.addEventListener('click', () => mostrar(panel.hidden));
     cerrar.addEventListener('click', () => mostrar(false));
+    // El menú "Asistente IA" lleva a #asistente: abre el chat al llegar o al pulsarlo en la misma página.
+    const abrirSiCorresponde = () => { if (location.hash === '#asistente') mostrar(true); };
+    window.addEventListener('hashchange', abrirSiCorresponde);
+    abrirSiCorresponde();
     panel.addEventListener('keydown', e => { if (e.key === 'Escape') mostrar(false); });
 
     // Muestra el texto de la respuesta de forma segura (sin innerHTML): respeta los saltos de línea,

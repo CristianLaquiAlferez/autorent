@@ -42,7 +42,29 @@ public class BrevoCorreoAdapter implements CorreoPort {
         this.nombreRemitente = nombreRemitente;
     }
 
+    private volatile String ultimoEnvio;
+    private volatile boolean ultimoEnvioFallo;
+
+    @Override public String ultimoEnvio() { return ultimoEnvio; }
+    @Override public boolean ultimoEnvioFallo() { return ultimoEnvioFallo; }
+
+    private void anotarEnvio(boolean fallo, String texto) {
+        ultimoEnvioFallo = fallo;
+        ultimoEnvio = java.time.LocalDateTime.now(java.time.ZoneId.of("America/Lima"))
+                .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")) + " · " + texto;
+    }
+
     @Override public boolean configurado() { return !clave.isBlank() && !remitente.isBlank(); }
+
+    /** Convierte el HTML del correo en texto legible (saltos de línea en lugar de etiquetas). */
+    static String textoPlano(String html) {
+        return html.replaceAll("(?i)<br\\s*/?>|</(p|div|h[1-6]|tr|li)>", "\n")
+                .replaceAll("<[^>]+>", "")
+                .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+                .replaceAll("[ \t]+", " ")
+                .replaceAll("\\s*\n\\s*", "\n")
+                .strip();
+    }
 
     @Override public void enviar(String para, String nombre, String asunto, String html) {
         if (!configurado()) {
@@ -56,6 +78,10 @@ public class BrevoCorreoAdapter implements CorreoPort {
             cuerpo.putArray("to").addObject().put("email", para).put("name", nombre == null || nombre.isBlank() ? para : nombre);
             cuerpo.put("subject", asunto);
             cuerpo.put("htmlContent", html);
+            // Versión en texto plano y responder-a: los filtros de spam desconfían de los correos solo-HTML.
+            cuerpo.put("textContent", textoPlano(html));
+            cuerpo.putObject("replyTo").put("email", remitente).put("name", nombreRemitente);
+            cuerpo.putArray("tags").add("autorent-codigo");
             HttpRequest solicitud = HttpRequest.newBuilder(URI.create(ENDPOINT))
                     .timeout(Duration.ofSeconds(15))
                     .header("api-key", clave)
@@ -65,11 +91,14 @@ public class BrevoCorreoAdapter implements CorreoPort {
                     .build();
             HttpResponse<String> respuesta = http.send(solicitud, HttpResponse.BodyHandlers.ofString());
             if (respuesta.statusCode() / 100 != 2) {
+                anotarEnvio(true, "Brevo rechazó el envío (HTTP " + respuesta.statusCode() + ")");
                 log.warn("Brevo rechazó el correo a {}: HTTP {} {}", para, respuesta.statusCode(),
                         respuesta.body() == null ? "" : respuesta.body().substring(0, Math.min(300, respuesta.body().length())));
                 throw new IllegalStateException("No se pudo enviar el correo en este momento. Inténtalo en unos minutos.");
             }
+            anotarEnvio(false, "último correo enviado correctamente");
         } catch (IOException ex) {
+            anotarEnvio(true, "no se pudo conectar con Brevo");
             log.warn("No se pudo conectar con Brevo: {}", ex.getMessage());
             throw new IllegalStateException("No se pudo enviar el correo en este momento. Inténtalo en unos minutos.");
         } catch (InterruptedException ex) {

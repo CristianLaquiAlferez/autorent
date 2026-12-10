@@ -25,4 +25,7 @@ public interface PayPalPort {
     ResultadoCobro capturar(String ordenId);
     /** Devuelve el dinero de una captura anterior. */
     ResultadoReembolso reembolsar(String capturaId, BigDecimal montoSoles);
+
+    /** Prueba la conexión (en el adaptador real pide un token a PayPal). Devuelve null si está bien o el error. */
+    default String probarConexion() { return null; }
 }

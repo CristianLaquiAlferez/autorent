@@ -51,7 +51,9 @@ La configuracion `spring.jpa.hibernate.ddl-auto=update` conserva las tablas exis
 | Trabajador | `trabajador` | `Trabajador123*` |
 | Cliente | `cliente` | `Cliente123*` |
 
-Los usuarios de prueba solo se crean si aun no existen. Las claves deben cambiarse antes de publicar la aplicacion.
+Los usuarios de prueba solo se crean si aun no existen. En Railway las contrasenas de estas tres cuentas
+se toman de las variables `CLAVE_ADMIN`, `CLAVE_TRABAJADOR` y `CLAVE_CLIENTE` (no se publican en el repositorio).
+Se puede ingresar con el usuario o con el correo de la cuenta.
 
 ## Funciones conservadas
 
@@ -141,3 +143,56 @@ El modelo predeterminado es `gemini-3.5-flash-lite` (si no responde a tiempo, se
 - **Privacidad:** intenta consultar una reserva que no pertenece a la cuenta. El backend debe rechazar el acceso aunque se conozca el número.
 
 El chat utiliza el endpoint de Interactions de Gemini para mantener el contexto y ejecutar herramientas del backend. Gemini recibe los mensajes y los datos mínimos de vehículo/reserva necesarios para responder; no se envían contraseñas, DNI, teléfonos ni datos de tarjeta. En el modo local, la aplicación conserva búsqueda básica y respuestas de políticas; la consulta conversacional avanzada de Gemini requiere una clave válida y conexión a Internet. Esta versión es de chat escrito: no incluye voz ni registro automático de tickets de soporte.
+
+## Unidad 3 · Seguridad de cuentas, Telegram y conexiones
+
+### Arquitectura desplegada (Railway)
+
+```
+                 Internet (navegador, Postman, Telegram)
+                                │ HTTPS
+                ┌───────────────▼────────────────┐
+                │  AutoRent (Spring Boot, 8080)  │  web + API REST /api/** + webhook del bot
+                │  hexagonal: modelo · repositorio (puertos) · dao (adaptadores) · servicio · controlador · conexion
+                └───┬───────────┬───────────┬────┘
+   red privada      │           │           │  HTTPS (adaptadores de salida)
+   X-Clave-Servicio │           │           ├── PayPal Sandbox · Nubefact (SUNAT) · Brevo (correo)
+┌───────────────────▼──┐   ┌────▼─────┐     └── Google (OAuth + reCAPTCHA) · Telegram Bot API
+│ AutoRent-Asistente   │   │  MySQL   │
+│ (8081, IA con Gemini)│   │ (volumen)│
+└──────────────────────┘   └──────────┘
+```
+
+- El microservicio del asistente **no es público**: solo AutoRent lo llama por la red privada de Railway, con la
+  cabecera `X-Clave-Servicio`. Desde internet, `/api/interno/**` responde 401 sin esa clave.
+- Cada integración externa es un **adaptador** detrás de un **puerto** (`repositorio/*Port`). Sin su variable de
+  entorno, la función queda apagada y el resto del sistema sigue igual.
+
+### Funciones nuevas
+
+| Función | Variables | Cómo se usa |
+|---|---|---|
+| Captcha "No soy un robot" (reCAPTCHA v2) en ingreso, registro y recuperación | `RECAPTCHA_SITE_KEY`, `RECAPTCHA_SECRET_KEY` | Se valida en el servidor antes de revisar la contraseña |
+| Ingreso y registro con Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Si el Gmail ya tiene cuenta entra directo; si no, completa DNI y celular |
+| Código de 6 dígitos por correo (verificar cuenta y recuperar contraseña) | `BREVO_API_KEY`, `CORREO_REMITENTE` | Vence en 10 min, 5 intentos, se guarda cifrado (BCrypt) |
+| Avisos por Telegram | `TELEGRAM_BOT_TOKEN` | Mis datos → Vincular Telegram (enlace de un solo uso, 15 min) |
+| Ingreso con usuario **o** correo | — | Siempre activo |
+| Página **Conexiones** del administrador | — | Admin → Conexiones: Conectado / Sin configurar / Error |
+| Pagos nuevos solo en efectivo y PayPal | `PAGOS_METODOS` (opcional, por defecto `EFECTIVO,PAYPAL`) | Yape y la tarjeta simulada se retiraron; su historial se conserva |
+
+### Bot de Telegram
+
+1. En Telegram, habla con **@BotFather** → `/newbot` → elige nombre y usuario (debe terminar en `bot`).
+2. Copia el token en la variable `TELEGRAM_BOT_TOKEN` del servicio `autorent` en Railway y despliega.
+3. Al arrancar, AutoRent registra solo su webhook (`/api/telegram/webhook`, protegido con una cabecera secreta).
+4. El cliente entra a **Mis datos → Vincular Telegram**, pulsa **Iniciar** en el bot y queda vinculado.
+
+El bot avisa: reserva creada, pago confirmado o rechazado, entrega, recepción, cargo adicional, cancelación,
+vencimiento, no presentado y devoluciones de dinero. Además envía recordatorios el día anterior al recojo y a la
+devolución (una sola vez cada uno). Comandos: `/reservas` y `/desvincular`.
+
+### Series de comprobantes
+
+Con Nubefact se usan las series registradas en la cuenta de Nubefact (en la cuenta demo, `BBB1`). Para usar
+`B001` (boletas) y `BC01` (notas de crédito) primero hay que crear esas series en el panel de Nubefact y después
+definir `NUBEFACT_SERIE_BOLETA=B001` y `NUBEFACT_SERIE_NOTA=BC01`. En el modo de prueba interno ya se usan B001 y BC01.

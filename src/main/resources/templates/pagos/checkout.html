@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Cliente: pantalla de pago en línea (PayPal Sandbox y pasarela de tarjeta de prueba). -->
+<!-- Cliente: pantalla de pago en línea (PayPal Sandbox). Tarjeta y Yape solo si se habilitan en autorent.pagos.metodos. -->
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
 <meta charset="UTF-8">
@@ -29,8 +29,11 @@
         <p class="muted">Este pago se anula automáticamente si no se completa en 30 minutos. Puede retomarlo desde "Mis reservas".</p>
     </section>
 
+    <div class="alert danger" th:if="${!checkout.payPalDisponible and !checkout.conTarjeta and !checkout.conYape}">
+        El pago en línea no está disponible en este momento. Puede pagar en efectivo en la sucursal.
+    </div>
     <div class="pago-opciones">
-        <section class="pago-opcion">
+        <section class="pago-opcion" th:if="${checkout.conYape}">
             <h2>Yape</h2>
             <p class="muted" th:text="${checkout.nombrePasarelaYape}">Pasarela de prueba</p>
             <p class="muted"><small>En su app de Yape abra el menú, elija <strong>Código de aprobación</strong> y escriba aquí los 6 dígitos
@@ -63,7 +66,7 @@
             <div class="alert danger" id="paypal-error" hidden></div>
         </section>
 
-        <section class="pago-opcion">
+        <section class="pago-opcion" th:if="${checkout.conTarjeta}">
             <h2>Tarjeta Visa / Mastercard</h2>
             <p class="muted" th:text="${checkout.nombrePasarelaTarjeta}">Pasarela de prueba</p>
             <form th:action="@{/pagos/{id}/tarjeta(id=${p.id})}" method="post" class="form-grid" autocomplete="off">
@@ -109,7 +112,7 @@
         return fetch(url, {method: 'POST', headers: cabeceras, body: JSON.stringify(cuerpo || {})})
             .then(r => r.json().then(d => ({ok: r.ok, datos: d})));
     }
-    if (!window.paypal) { mostrarError('No se pudo cargar PayPal. Revise su conexión o pague con tarjeta.'); return; }
+    if (!window.paypal) { mostrarError('No se pudo cargar PayPal. Revise su conexión e intente de nuevo.'); return; }
     paypal.Buttons({
         // 1) El servidor crea la orden en PayPal con el monto correcto (el navegador no decide el monto).
         createOrder: () => enviar(base + pagoId + '/paypal/orden').then(r => {

@@ -40,7 +40,7 @@ public class ErrorOperacionControllerAdvice {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
     public String imagenDemasiadoGrande(Model model) {
-        model.addAttribute("mensaje", "La imagen supera el límite de 5 MB. Seleccione una foto más pequeña.");
+        model.addAttribute("mensaje", "La imagen supera el límite de 10 MB. Seleccione una foto más pequeña.");
         return "error-operacion";
     }
 

@@ -137,6 +137,10 @@ public class PayPalSandboxAdapter implements PayPalPort {
     }
 
     /** Token OAuth 2.0 (client credentials). Se reutiliza hasta un minuto antes de que venza. */
+    @Override public String probarConexion() {
+        try { token(); return null; } catch (RuntimeException ex) { return "PayPal no aceptó las credenciales o no respondió."; }
+    }
+
     private synchronized String token() {
         if (tokenAcceso != null && Instant.now().isBefore(tokenVence)) return tokenAcceso;
         String basico = Base64.getEncoder().encodeToString((clientId + ":" + secreto).getBytes(StandardCharsets.UTF_8));

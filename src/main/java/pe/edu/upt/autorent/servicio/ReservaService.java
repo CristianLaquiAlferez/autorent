@@ -65,6 +65,8 @@ public class ReservaService implements ReservaUseCase {
     private final long horasParaPagar;
     /** Minutos que puede quedar abierto un pago en línea antes de considerarlo abandonado. */
     private final long minutosPagoEnLinea;
+    /** Medios aceptados para pagos nuevos (por defecto: efectivo y PayPal). */
+    private final MetodosPagoHabilitados metodosHabilitados;
 
     public ReservaService(AutoRepositoryPort autos, UsuarioRepositoryPort usuarios,
                           ReservaRepositoryPort reservas, PagoRepositoryPort pagos,
@@ -72,12 +74,14 @@ public class ReservaService implements ReservaUseCase {
                           BitacoraReservas bitacora, Clock reloj,
                           PayPalPort payPal, MantenimientoRepositoryPort mantenimientos,
                           @Value("${autorent.reservas.horas-para-pagar:24}") long horasParaPagar,
-                          @Value("${autorent.pagos.minutos-pago-en-linea:30}") long minutosPagoEnLinea) {
+                          @Value("${autorent.pagos.minutos-pago-en-linea:30}") long minutosPagoEnLinea,
+                          MetodosPagoHabilitados metodosHabilitados) {
         this.autos = autos; this.usuarios = usuarios; this.reservas = reservas;
         this.pagos = pagos; this.devoluciones = devoluciones; this.eventos = eventos; this.bitacora = bitacora; this.reloj = reloj;
         this.payPalHabilitado = payPal != null && payPal.configurado();
         this.mantenimientos = mantenimientos;
         this.horasParaPagar = horasParaPagar; this.minutosPagoEnLinea = minutosPagoEnLinea;
+        this.metodosHabilitados = metodosHabilitados;
     }
 
     private LocalDate hoy() { return LocalDate.now(reloj); }
@@ -240,10 +244,12 @@ public class ReservaService implements ReservaUseCase {
      */
     private void validarDatosPago(MetodoPago metodo, String telefono, String codigo, boolean efectivoPermitido, boolean enLineaPermitido) {
         if (metodo == null) throw new IllegalArgumentException("Seleccione un método de pago.");
+        if (metodosHabilitados != null && !metodosHabilitados.permitido(metodo))
+            throw new IllegalArgumentException(metodosHabilitados.mensajeNoDisponible());
         if (metodo.esEnLinea()) {
-            if (!enLineaPermitido) throw new IllegalArgumentException("El pago con tarjeta o PayPal lo realiza el cliente desde la web.");
+            if (!enLineaPermitido) throw new IllegalArgumentException("El pago con PayPal lo realiza el cliente desde la web.");
             if (metodo == MetodoPago.PAYPAL && !payPalHabilitado)
-                throw new IllegalArgumentException("El pago con PayPal no está disponible en este momento. Use tarjeta.");
+                throw new IllegalArgumentException("El pago con PayPal no está disponible en este momento. Elija efectivo.");
             return;
         }
         if (telefono != null && !telefono.isBlank() && !telefonoValido(telefono))

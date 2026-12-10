@@ -61,6 +61,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/interno/**").hasRole("SERVICIO")
                 .requestMatchers(HttpMethod.GET, "/api/autos", "/api/autos/**", "/api/reglas").permitAll()
+                // Webhook del bot de Telegram: lo protege la cabecera secreta (la valida TelegramWebhookController).
+                .requestMatchers(HttpMethod.POST, "/api/telegram/webhook").permitAll()
                 .anyRequest().denyAll())
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((req, res, e) -> json(res, 401, "Falta la clave de servicio o no es válida."))
@@ -104,7 +106,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/autos/*/imagen", "/autos/*/ilustracion.svg").permitAll()
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/operaciones/**", "/reportes", "/reportes/**").hasAnyRole("ADMIN", "TRABAJADOR")
-                .requestMatchers("/reservas/**", "/mis-reservas", "/mis-reservas/**", "/pagos/**", "/mi-cuenta").hasRole("CLIENTE")
+                .requestMatchers("/reservas/**", "/mis-reservas", "/mis-reservas/**", "/pagos/**", "/mi-cuenta", "/mi-cuenta/**").hasRole("CLIENTE")
                 .requestMatchers("/inicio").authenticated()
                 .anyRequest().authenticated())
             .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/inicio", true)

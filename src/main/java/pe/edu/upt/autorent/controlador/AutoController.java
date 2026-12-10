@@ -74,8 +74,8 @@ public class AutoController {
         try {
             byte[] contenido = null;
             if (imagenArchivo != null && !imagenArchivo.isEmpty()) {
-                if (imagenArchivo.getSize() > 5L * 1024 * 1024)
-                    throw new IllegalArgumentException("La foto no debe superar 5 MB.");
+                if (imagenArchivo.getSize() > 10L * 1024 * 1024)
+                    throw new IllegalArgumentException("La foto no debe superar 10 MB.");
                 contenido = imagenArchivo.getBytes();
             } else if (imagenArchivo != null && imagenArchivo.getOriginalFilename() != null
                     && !imagenArchivo.getOriginalFilename().isBlank()) {

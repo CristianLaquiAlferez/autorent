@@ -21,4 +21,7 @@ public interface AsistenteRemotoPort {
      */
     record RespuestaAsistente(String modo, String mensaje, JsonNode ofertas, JsonNode reservas,
                               String enlaceMisReservas, JsonNode estado) { }
+
+    /** Consulta el estado del microservicio: null si no responde; si responde, si Gemini está configurado. */
+    default Boolean geminiConfigurado() { return null; }
 }
