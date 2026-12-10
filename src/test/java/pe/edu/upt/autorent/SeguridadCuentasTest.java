@@ -238,13 +238,27 @@ class SeguridadCuentasTest {
 
     @Test
     void googleEntraConLaCuentaExistenteOCompletaElRegistro() throws Exception {
-        // 1) Ya existe una cuenta con ese correo: se usa esa cuenta (y su correo queda verificado).
+        // 1) Hay una cuenta con ese correo SIN verificar: Google no la toma (pudo crearla otra persona con un correo ajeno).
         String[] d = datos();
         cuentas.registrarCliente(d[0], "Clave1234", "Pia", "Prueba", d[1], d[2], d[3], "Tacna");
         assertFalse(cuentas.correoVerificado(d[0]));
-        Usuario existente = cuentas.cuentaDeGoogle(new CuentaGoogle(d[2].toUpperCase(), "Pia", "Prueba")).orElseThrow();
-        assertEquals(d[0], existente.username());
-        assertTrue(cuentas.correoVerificado(d[0]));
+        CuentaGoogle dePia = new CuentaGoogle(d[2].toUpperCase(), "Pia", "Prueba");
+        assertEquals(CuentaSeguraUseCase.IngresoGoogle.Resultado.CORREO_PENDIENTE, cuentas.ingresarConGoogle(dePia).resultado());
+        assertFalse(cuentas.correoVerificado(d[0]), "Google no verifica una cuenta que no confirmó su correo");
+        // Cuando su dueño confirma el correo con el código, Google ya entra con esa cuenta.
+        cuentas.verificarCorreo(d[0], correo.ultimoCodigo(d[2]));
+        var ingreso = cuentas.ingresarConGoogle(dePia);
+        assertEquals(CuentaSeguraUseCase.IngresoGoogle.Resultado.ENTRAR, ingreso.resultado());
+        assertEquals(d[0], ingreso.usuario().username());
+        // El personal no entra con Google (solo con usuario, contraseña y captcha).
+        assertEquals(CuentaSeguraUseCase.IngresoGoogle.Resultado.PERSONAL,
+                cuentas.ingresarConGoogle(new CuentaGoogle("admin@autorent.demo", "A", "B")).resultado());
+        // Una cuenta desactivada tampoco.
+        String[] x = datos();
+        Usuario inactiva = registroDirecto.registrarCliente(x[0], "Clave1234", "Ivo", "Prueba", x[1], x[2], x[3], "Tacna");
+        registroDirecto.cambiarEstado(inactiva.id(), false);
+        assertEquals(CuentaSeguraUseCase.IngresoGoogle.Resultado.DESACTIVADA,
+                cuentas.ingresarConGoogle(new CuentaGoogle(x[2], "Ivo", "Prueba")).resultado());
 
         // 2) Correo nuevo: sin datos de Google en la sesión no se puede abrir el formulario.
         mvc.perform(get("/registro/google")).andExpect(redirectedUrl("/login"));
@@ -305,5 +319,45 @@ class SeguridadCuentasTest {
         mvc.perform(post("/verificar-correo").with(csrf()).param("usuario", d[2]).param("codigo", codigo))
                 .andExpect(redirectedUrl("/login?verificado"));
         assertTrue(cuentas.correoVerificado(d[0]));
+    }
+
+    @Test
+    void cambiarElCorreoEnMisDatosPideConfirmarloConUnCodigo() throws Exception {
+        String[] d = datos();
+        registroDirecto.registrarCliente(d[0], "Clave1234", "Teo", "Correo", d[1], d[2], d[3], "Tacna");
+        String nuevo = "nuevo." + d[2];
+        mvc.perform(post("/mi-cuenta").with(csrf()).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(d[0]).roles("CLIENTE"))
+                        .param("correo", nuevo).param("telefono", d[3]).param("direccion", "Tacna"))
+                .andExpect(redirectedUrl("/verificar-correo?usuario=" + d[0]));
+        assertTrue(cuentas.correoPorConfirmar(d[0]), "el correo nuevo queda pendiente");
+        assertTrue(cuentas.correoVerificado(d[0]), "pero puede seguir entrando (si escribió mal el correo no queda bloqueado)");
+        mvc.perform(get("/mi-cuenta").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(d[0]).roles("CLIENTE")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Tu correo aún no está confirmado")));
+        String codigo = correo.ultimoCodigo(nuevo);
+        assertNotNull(codigo, "el código llega al correo NUEVO");
+        // Mientras no lo confirme, Google con ese correo no entra a la cuenta.
+        assertEquals(CuentaSeguraUseCase.IngresoGoogle.Resultado.CORREO_PENDIENTE,
+                cuentas.ingresarConGoogle(new CuentaGoogle(nuevo, "Teo", "Correo")).resultado());
+        mvc.perform(post("/verificar-correo").with(csrf()).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(d[0]).roles("CLIENTE"))
+                        .param("usuario", d[0]).param("codigo", codigo))
+                .andExpect(redirectedUrl("/mi-cuenta"));
+        assertFalse(cuentas.correoPorConfirmar(d[0]));
+        assertEquals(CuentaSeguraUseCase.IngresoGoogle.Resultado.ENTRAR,
+                cuentas.ingresarConGoogle(new CuentaGoogle(nuevo, "Teo", "Correo")).resultado());
+        // Guardar sin cambiar el correo no pide nada.
+        mvc.perform(post("/mi-cuenta").with(csrf()).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(d[0]).roles("CLIENTE"))
+                        .param("correo", nuevo).param("telefono", d[3]).param("direccion", "Av. Bolognesi 123"))
+                .andExpect(redirectedUrl("/mi-cuenta"));
+        assertTrue(cuentas.correoVerificado(d[0]));
+    }
+
+    @Test
+    void siDesactivanLaCuentaConLaSesionAbiertaSeCierraEnElSiguienteClic() throws Exception {
+        String[] d = datos();
+        Usuario u = registroDirecto.registrarCliente(d[0], "Clave1234", "Ana", "Sesion", d[1], d[2], d[3], "Tacna");
+        var sesion = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(d[0]).roles("CLIENTE");
+        mvc.perform(get("/mis-reservas").with(sesion)).andExpect(status().isOk());
+        registroDirecto.cambiarEstado(u.id(), false);
+        mvc.perform(get("/mis-reservas").with(sesion)).andExpect(redirectedUrl("/login?desactivada"));
     }
 }

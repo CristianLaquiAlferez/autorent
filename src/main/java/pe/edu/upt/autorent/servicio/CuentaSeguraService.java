@@ -59,8 +59,12 @@ public class CuentaSeguraService implements CuentaSeguraUseCase {
         return nuevo;
     }
 
+    @Override @Transactional(readOnly = true) public boolean correoPorConfirmar(String username) {
+        return usuarios.findByUsername(username).map(u -> !verificaciones.correoVerificado(u.id())).orElse(false);
+    }
+
     @Override @Transactional(readOnly = true) public boolean correoVerificado(String username) {
-        return porUsuarioOCorreo(username).map(u -> verificaciones.correoVerificado(u.id())).orElse(true);
+        return porUsuarioOCorreo(username).map(u -> !verificaciones.ingresoBloqueado(u.id())).orElse(true);
     }
 
     @Override @Transactional public void reenviarCodigoVerificacion(String username) {
@@ -99,10 +103,29 @@ public class CuentaSeguraService implements CuentaSeguraUseCase {
         verificaciones.marcarCorreo(u.id(), true); // recibió el código en su correo: el correo es suyo
     }
 
-    @Override @Transactional public Optional<Usuario> cuentaDeGoogle(CuentaGoogle google) {
-        Optional<Usuario> u = usuarios.findByCorreo(google.correo().strip().toLowerCase());
-        u.ifPresent(cuenta -> verificaciones.marcarCorreo(cuenta.id(), true));
-        return u;
+    @Override @Transactional public IngresoGoogle ingresarConGoogle(CuentaGoogle google) {
+        Optional<Usuario> encontrada = usuarios.findByCorreo(google.correo().strip().toLowerCase());
+        if (encontrada.isEmpty()) return new IngresoGoogle(IngresoGoogle.Resultado.REGISTRAR, null);
+        Usuario u = encontrada.get();
+        if (!u.activo()) return new IngresoGoogle(IngresoGoogle.Resultado.DESACTIVADA, u);
+        // El personal entra siempre con usuario, contraseña y captcha: Google no da acceso a cuentas con más permisos.
+        if (u.rol() != pe.edu.upt.autorent.modelo.Rol.CLIENTE) return new IngresoGoogle(IngresoGoogle.Resultado.PERSONAL, u);
+        // Si la cuenta tiene ese correo SIN verificar, pudo crearla otra persona escribiendo un correo ajeno:
+        // no se vincula. Su dueño la confirma con el código del correo o con "¿Olvidaste tu contraseña?".
+        if (!verificaciones.correoVerificado(u.id())) return new IngresoGoogle(IngresoGoogle.Resultado.CORREO_PENDIENTE, u);
+        return new IngresoGoogle(IngresoGoogle.Resultado.ENTRAR, u);
+    }
+
+    // Si el correo no sale (Brevo caído), el correo nuevo igual queda pendiente: se pide otro código desde la pantalla.
+    @Override @Transactional(noRollbackFor = IllegalStateException.class) public boolean confirmarCambioDeCorreo(String username) {
+        if (!verificacionActiva()) return false;
+        Usuario u = usuarios.findByUsername(username).orElseThrow();
+        verificaciones.anularPendientes(u.id(), PropositoCodigo.VERIFICAR_CORREO);
+        // Sigue entrando con su contraseña (si escribió mal el correo no queda bloqueado), pero el correo nuevo
+        // no sirve para Google hasta que lo confirme con el código.
+        verificaciones.marcarCambioDeCorreo(u.id());
+        enviarCodigo(u, PropositoCodigo.VERIFICAR_CORREO);
+        return true;
     }
 
     @Override @Transactional

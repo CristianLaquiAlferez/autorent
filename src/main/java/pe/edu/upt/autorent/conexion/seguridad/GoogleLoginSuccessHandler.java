@@ -23,7 +23,8 @@ import java.util.Optional;
  * - Si ya existe una cuenta AutoRent con ese correo, se inicia sesión con ESA cuenta y su rol.
  * - Si no existe, se guarda el correo y nombre en la sesión y se pide completar el registro
  *   (usuario, DNI, teléfono y dirección), que Google no entrega.
- * Se rechazan los correos que Google no marca como verificados y las cuentas desactivadas.
+ * Se rechazan los correos que Google no marca como verificados, las cuentas desactivadas, las del personal
+ * (entran con contraseña y captcha) y las que tienen ese correo sin verificar (pudo crearlas otra persona).
  */
 public class GoogleLoginSuccessHandler implements AuthenticationSuccessHandler {
     public static final String SESION_GOOGLE = "autorent.google.pendiente";
@@ -51,17 +52,19 @@ public class GoogleLoginSuccessHandler implements AuthenticationSuccessHandler {
         CuentaGoogle google = new CuentaGoogle(oidc.getEmail().toLowerCase(),
                 oidc.getGivenName() == null ? "" : oidc.getGivenName(),
                 oidc.getFamilyName() == null ? "" : oidc.getFamilyName());
-        Optional<Usuario> cuenta = cuentas.cuentaDeGoogle(google);
-        if (cuenta.isEmpty()) {
-            request.getSession(true).setAttribute(SESION_GOOGLE, google);
-            response.sendRedirect(request.getContextPath() + "/registro/google");
-            return;
+        var ingreso = cuentas.ingresarConGoogle(google);
+        switch (ingreso.resultado()) {
+            case REGISTRAR -> {
+                request.getSession(true).setAttribute(SESION_GOOGLE, google);
+                response.sendRedirect(request.getContextPath() + "/registro/google");
+                return;
+            }
+            case DESACTIVADA -> { response.sendRedirect(request.getContextPath() + "/login?google_desactivada"); return; }
+            case PERSONAL -> { response.sendRedirect(request.getContextPath() + "/login?google_personal"); return; }
+            case CORREO_PENDIENTE -> { response.sendRedirect(request.getContextPath() + "/login?google_pendiente"); return; }
+            case ENTRAR -> { }
         }
-        if (!cuenta.get().activo()) {
-            response.sendRedirect(request.getContextPath() + "/login?error");
-            return;
-        }
-        iniciarSesion(cuenta.get().username(), request, response);
+        iniciarSesion(ingreso.usuario().username(), request, response);
         response.sendRedirect(request.getContextPath() + "/inicio");
     }
 

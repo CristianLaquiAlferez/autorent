@@ -35,9 +35,14 @@ public class VerificacionController {
     }
 
     @PostMapping("/verificar-correo") public String confirmar(@RequestParam String usuario, @RequestParam(required = false) String codigo,
-                                                              RedirectAttributes flash) {
+                                                              org.springframework.security.core.Authentication auth, RedirectAttributes flash) {
         try {
             cuentas.verificarCorreo(usuario, codigo);
+            // Si ya tenía la sesión abierta (cambió su correo en "Mis datos"), vuelve a sus datos.
+            if (auth != null && auth.isAuthenticated() && auth.getName().equals(usuario.strip())) {
+                flash.addFlashAttribute("ok", "Correo confirmado.");
+                return "redirect:/mi-cuenta";
+            }
             return "redirect:/login?verificado";
         } catch (IllegalArgumentException ex) {
             flash.addFlashAttribute("error", ex.getMessage());

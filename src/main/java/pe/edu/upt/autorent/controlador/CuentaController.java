@@ -19,10 +19,13 @@ import pe.edu.upt.autorent.servicio.contrato.UsuarioUseCase;
 public class CuentaController {
     private final UsuarioUseCase usuarios;
     private final pe.edu.upt.autorent.servicio.contrato.TelegramUseCase telegram;
+    private final pe.edu.upt.autorent.servicio.contrato.CuentaSeguraUseCase cuentas;
 
-    public CuentaController(UsuarioUseCase usuarios, pe.edu.upt.autorent.servicio.contrato.TelegramUseCase telegram) {
+    public CuentaController(UsuarioUseCase usuarios, pe.edu.upt.autorent.servicio.contrato.TelegramUseCase telegram,
+                            pe.edu.upt.autorent.servicio.contrato.CuentaSeguraUseCase cuentas) {
         this.usuarios = usuarios;
         this.telegram = telegram;
+        this.cuentas = cuentas;
     }
 
     @GetMapping("/mi-cuenta") public String verDatos(Authentication auth, Model model) {
@@ -34,6 +37,7 @@ public class CuentaController {
         model.addAttribute("volver", "/mis-reservas");
         model.addAttribute("soloContacto", true);
         model.addAttribute("telegramActivo", telegram.activo());
+        model.addAttribute("correoPorConfirmar", cuentas.correoPorConfirmar(auth.getName()));
         model.addAttribute("telegramVinculado", telegram.activo() && telegram.vinculado(auth.getName()));
         return "usuarios/editar";
     }
@@ -45,6 +49,22 @@ public class CuentaController {
             // El servicio ignora nombre y DNI cuando el cliente edita su propia cuenta.
             usuarios.actualizarDatos(u.id(), u.nombres(), u.apellidos(), u.documento(), form.getCorreo(),
                     form.getTelefono(), form.getDireccion(), auth.getName());
+            String correoNuevo = usuarios.buscarPorUsername(auth.getName()).orElseThrow().correo();
+            // Un correo nuevo debe confirmarse con un código: así nadie se adueña de un correo ajeno.
+            if (!correoNuevo.equalsIgnoreCase(u.correo())) {
+                String verificar = "redirect:/verificar-correo?usuario=" + java.net.URLEncoder.encode(auth.getName(), java.nio.charset.StandardCharsets.UTF_8);
+                try {
+                    if (cuentas.confirmarCambioDeCorreo(auth.getName())) {
+                        flash.addFlashAttribute("ok", "Sus datos se actualizaron. Le enviamos un código a " + correoNuevo
+                                + " para confirmar el nuevo correo (revise también la carpeta de spam).");
+                        return verificar;
+                    }
+                } catch (IllegalStateException ex) {
+                    flash.addFlashAttribute("error", "Sus datos se actualizaron, pero no pudimos enviar el código al nuevo correo. "
+                            + "Pulse «Enviar otro código» en unos minutos.");
+                    return verificar;
+                }
+            }
             flash.addFlashAttribute("ok", "Sus datos se actualizaron.");
         } catch (IllegalArgumentException ex) {
             flash.addFlashAttribute("error", ex.getMessage());

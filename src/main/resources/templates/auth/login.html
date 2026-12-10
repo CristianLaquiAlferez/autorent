@@ -19,6 +19,11 @@
         <div class="alert danger" th:if="${param.error}">Usuario, correo o contraseña incorrectos, o cuenta desactivada.</div>
         <div class="alert danger" th:if="${param.captcha}">Marca la casilla "No soy un robot" para ingresar.</div>
         <div class="alert danger" th:if="${param.google_error}">No se pudo ingresar con Google. Inténtalo otra vez o usa tu usuario y contraseña.</div>
+        <div class="alert danger" th:if="${param.google_desactivada}">Tu cuenta está desactivada. Comunícate con AutoRent para reactivarla.</div>
+        <div class="alert danger" th:if="${param.google_personal}">Las cuentas del personal ingresan con su usuario y contraseña.</div>
+        <div class="alert danger" th:if="${param.google_pendiente}">Ya existe una cuenta con ese correo, pero el correo aún no está confirmado.
+            Ingresa con tu usuario y contraseña para confirmarlo con el código que te enviamos, o usa «¿Olvidaste tu contraseña?».</div>
+        <div class="alert danger" th:if="${param.desactivada}">Tu cuenta fue desactivada y se cerró la sesión. Comunícate con AutoRent.</div>
         <div class="alert success" th:if="${param.logout}">Sesión cerrada correctamente.</div>
         <div class="alert danger" th:if="${param.expirada}">La página estuvo abierta mucho tiempo y expiró por seguridad. Vuelva a ingresar.</div>
         <div class="alert success" th:if="${param.registered}">Cuenta registrada. Inicia sesión.</div>

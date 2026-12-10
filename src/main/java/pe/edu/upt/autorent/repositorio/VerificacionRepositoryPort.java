@@ -16,4 +16,8 @@ public interface VerificacionRepositoryPort {
     boolean correoVerificado(Long usuarioId);
     /** Registra el estado de verificación del correo de una cuenta. */
     void marcarCorreo(Long usuarioId, boolean verificado);
+    /** El cliente cambió su correo: queda sin confirmar, pero puede seguir entrando con su contraseña. */
+    void marcarCambioDeCorreo(Long usuarioId);
+    /** true si la cuenta no puede entrar todavía: se registró y aún no confirma su correo. */
+    boolean ingresoBloqueado(Long usuarioId);
 }

@@ -23,8 +23,25 @@ public interface CuentaSeguraUseCase {
     void solicitarRecuperacion(String correo);
     /** Cambia la contraseña si el código es correcto. */
     void restablecerClave(String correo, String codigo, String nueva, String confirmacion);
-    /** Cuenta existente con ese correo de Google (y la marca como verificada). */
-    Optional<Usuario> cuentaDeGoogle(CuentaGoogle google);
+    /** Resultado de "Continuar con Google". */
+    record IngresoGoogle(Resultado resultado, Usuario usuario) {
+        public enum Resultado {
+            /** Entra con la cuenta de cliente que tiene ese correo. */ ENTRAR,
+            /** No hay cuenta con ese correo: debe completar el registro. */ REGISTRAR,
+            /** La cuenta está desactivada. */ DESACTIVADA,
+            /** Es una cuenta del personal: entra con usuario, contraseña y captcha. */ PERSONAL,
+            /** La cuenta con ese correo no lo verificó: no se vincula (evita que otro la haya creado con ese correo). */ CORREO_PENDIENTE
+        }
+    }
+    /** Decide qué pasa cuando alguien entra con Google con ese correo (ya verificado por Google). */
+    IngresoGoogle ingresarConGoogle(CuentaGoogle google);
+    /**
+     * El cliente cambió su correo en "Mis datos": el correo nuevo queda pendiente y se le envía un código.
+     * Devuelve false si la verificación por correo no está activa (en ese caso no se pide nada).
+     */
+    boolean confirmarCambioDeCorreo(String username);
+    /** true si el cliente cambió su correo y todavía no lo confirma con el código. */
+    boolean correoPorConfirmar(String username);
     /** Crea la cuenta de cliente con los datos de Google más DNI, usuario, teléfono y dirección. */
     Usuario registrarConGoogle(CuentaGoogle google, String username, String nombres, String apellidos,
                                String documento, String telefono, String direccion);

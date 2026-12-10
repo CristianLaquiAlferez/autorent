@@ -47,7 +47,21 @@ public class JpaVerificacionAdapter implements VerificacionRepositoryPort {
         e.setUsuarioId(usuarioId);
         e.setVerificado(verificado);
         e.setVerificadoEn(verificado ? LocalDateTime.now() : null);
+        e.setCambioDeCorreo(false);
         correos.save(e);
+    }
+
+    @Override public void marcarCambioDeCorreo(Long usuarioId) {
+        CorreoVerificadoEntity e = correos.findById(usuarioId).orElseGet(CorreoVerificadoEntity::new);
+        e.setUsuarioId(usuarioId);
+        e.setVerificado(false);
+        e.setVerificadoEn(null);
+        e.setCambioDeCorreo(true);
+        correos.save(e);
+    }
+
+    @Override @Transactional(readOnly = true) public boolean ingresoBloqueado(Long usuarioId) {
+        return correos.findById(usuarioId).map(e -> !e.isVerificado() && !e.isCambioDeCorreo()).orElse(false);
     }
 
     private static CodigoVerificacion aDominio(CodigoVerificacionEntity e) {

@@ -10,9 +10,9 @@ import java.util.List;
  */
 public enum MetodoPago {
     EFECTIVO("Efectivo"), PAYPAL("PayPal"),
-    /** Histórico. */ YAPE("Yape"),
-    /** Histórico. */ TARJETA("Tarjeta Visa/Mastercard"),
-    /** Histórico. */ YAPE_EN_LINEA("Yape con código de aprobación");
+    /** Histórico. */ YAPE("Yape (histórico)"),
+    /** Histórico. */ TARJETA("Tarjeta (histórico)"),
+    /** Histórico. */ YAPE_EN_LINEA("Yape en línea (histórico)");
 
     /** Mensaje para cualquier intento de pagar con un medio que ya no se acepta. */
     public static final String NO_DISPONIBLE = "Ese medio de pago ya no está disponible. Paga en efectivo o con PayPal.";

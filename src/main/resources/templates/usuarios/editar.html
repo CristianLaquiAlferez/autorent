@@ -30,6 +30,9 @@
 </label>
 <label>Correo *<input th:field="*{correo}" type="email" required maxlength="120" pattern="[a-zA-Z0-9]([a-zA-Z0-9_%+\-]|\.(?!\.))*@([a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?\.)+[a-zA-Z]{2,24}" title="Correo válido, por ejemplo: nombre@gmail.com">
 </label>
+        <p class="muted" th:if="${correoPorConfirmar != null and correoPorConfirmar}">
+            Tu correo aún no está confirmado. <a th:href="@{/verificar-correo(usuario=${#authentication.name})}">Escribir el código</a>
+            (si no llegó, desde ahí puedes pedir otro).</p>
         <label>Teléfono<input th:field="*{telefono}" type="tel" inputmode="numeric" maxlength="9" minlength="6" pattern="9[0-9]{8}|[1-8][0-9]{5,6}" data-telefono-peru="contacto" title="Celular de 9 dígitos que empiece con 9, o fijo de 6 o 7 dígitos (sin +51)">
 </label>
 <label>Dirección<input th:field="*{direccion}" maxlength="200">

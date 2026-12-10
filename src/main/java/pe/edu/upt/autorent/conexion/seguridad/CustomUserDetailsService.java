@@ -31,6 +31,6 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .or(() -> dato.contains("@") ? usuarios.findByCorreo(dato) : java.util.Optional.empty())
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado"));
         return User.withUsername(u.username()).password(u.passwordHash()).roles(u.rol().name())
-                .disabled(!u.activo()).credentialsExpired(!verificaciones.correoVerificado(u.id())).build();
+                .disabled(!u.activo()).credentialsExpired(verificaciones.ingresoBloqueado(u.id())).build();
     }
 }

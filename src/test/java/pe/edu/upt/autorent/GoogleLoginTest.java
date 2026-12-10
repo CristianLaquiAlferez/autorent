@@ -63,6 +63,7 @@ class GoogleLoginTest {
                 .andExpect(header().string("Location", startsWith("https://accounts.google.com/o/oauth2/v2/auth?")))
                 .andExpect(header().string("Location", containsString("client_id=prueba-123.apps.googleusercontent.com")))
                 .andExpect(header().string("Location", containsString("scope=openid%20profile%20email")))
+                .andExpect(header().string("Location", containsString("prompt=select_account")))
                 .andExpect(header().string("Location", containsString("redirect_uri=http://localhost/login/oauth2/code/google")));
     }
 

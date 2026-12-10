@@ -91,14 +91,21 @@ public class SecurityConfig {
     @Bean
     @Order(2)
     SecurityFilterChain securityFilterChain(HttpSecurity http, CaptchaPort captcha,
-            ObjectProvider<ClientRegistrationRepository> google, GoogleLoginSuccessHandler googleExito) throws Exception {
+            ObjectProvider<ClientRegistrationRepository> google, GoogleLoginSuccessHandler googleExito,
+            pe.edu.upt.autorent.repositorio.UsuarioRepositoryPort usuarios) throws Exception {
         if (google.getIfAvailable() != null) {
+            // Google siempre muestra la elección de cuenta (importante en una PC compartida): prompt=select_account.
+            var resolutor = new org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver(
+                    google.getIfAvailable(), "/oauth2/authorization");
+            resolutor.setAuthorizationRequestCustomizer(c -> c.additionalParameters(p -> p.put("prompt", "select_account")));
             http.oauth2Login(o -> o.loginPage("/login")
+                    .authorizationEndpoint(a -> a.authorizationRequestResolver(resolutor))
                     .successHandler(googleExito)
                     .failureHandler((req, res, e) -> res.sendRedirect(req.getContextPath() + "/login?google_error")));
         }
         http
             .addFilterBefore(new CaptchaLoginFilter(captcha), UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(new CuentaVigenteFilter(usuarios), org.springframework.security.web.access.intercept.AuthorizationFilter.class)
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/login", "/registro", "/registro/google", "/verificar-correo", "/verificar-correo/**",
                         "/recuperar", "/recuperar/**", "/oauth2/**", "/login/oauth2/**",
