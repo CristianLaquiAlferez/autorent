@@ -19,6 +19,8 @@ public interface UsuarioRepositoryPort {
     Optional<Usuario> findByIdForUpdate(Long id);
     /** Busca un usuario por su nombre de acceso. */
     Optional<Usuario> findByUsername(String username);
+    /** Busca un usuario por su correo (sin distinguir mayúsculas). */
+    Optional<Usuario> findByCorreo(String correo);
     /** Lista todos los registros del modulo. */
     List<Usuario> findAll();
     /** Contrato de acceso a datos para find by rol. */

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!-- Verificación del correo con el código de 6 dígitos. -->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificar correo | AutoRent</title>
+<link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navbar :: navbar}">
+</div>
+<main class="container narrow">
+    <div th:replace="~{fragments/alerts :: alerts}">
+</div>
+    <section class="panel">
+        <h1>Verifica tu correo</h1>
+        <p>Escribe el código de 6 dígitos que enviamos al correo de la cuenta <b th:text="${usuario}">usuario</b>. Vence en 10 minutos.</p>
+        <form th:action="@{/verificar-correo}" method="post" class="form-grid single">
+            <input type="hidden" name="usuario" th:value="${usuario}">
+            <label>Código<input type="text" name="codigo" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6"
+                autocomplete="one-time-code" autofocus class="codigo" title="Código de 6 dígitos" placeholder="000000">
+</label>
+            <button class="btn primary" type="submit">Verificar</button>
+        </form>
+        <form th:action="@{/verificar-correo/reenviar}" method="post" class="center">
+            <input type="hidden" name="usuario" th:value="${usuario}">
+            <p class="muted">¿No te llegó? Revisa la carpeta de spam o <button class="btn light small" type="submit">envíame otro código</button></p>
+        </form>
+        <p class="muted center"><a th:href="@{/login}">Volver al ingreso</a></p>
+    </section>
+</main>
+</body>
+</html>

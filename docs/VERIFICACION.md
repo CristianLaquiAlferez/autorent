@@ -119,9 +119,9 @@ Problemas encontrados y corregidos en esta prueba:
 1. El cliente HTTP/2 de Java se quedaba esperando respuestas de Google → el adaptador usa **HTTP/1.1**.
 2. Gemini 3 razona en nivel `high` por defecto y tardaba demasiado → se envía `thinking_level: low` (recomendado por Google para chat).
 3. `gemini-3.8-flash` respondía HTTP 503 (demanda alta) o no contestaba → modelo principal **gemini-3.5-flash-lite**
-   y **respaldo automático** `gemini-3.6-flash` durante 2 minutos si el principal está saturado. Ambos se cambian con
-   `GEMINI_MODEL` y `GEMINI_MODEL_RESPALDO`.
+   (2 a 5 s por mensaje). Si una llamada no responde en 14 s se **reintenta una vez**; si vuelve a fallar responde el
+   modo local. (`gemini-3.6-flash` se probó como respaldo y no respondió nunca, por eso ya no se usa.)
 4. Gemini respondía con Markdown y el chat mostraba los asteriscos → se le pide texto plano y `asistente.js` muestra
    saltos de línea y negritas de forma segura (sin `innerHTML`).
 5. Los errores de conexión o tiempo con Gemini no se registraban → ahora aparecen como `WARN` en la salida de NetBeans.
-6. Tiempos: 22 s por llamada a Gemini y 120 s de espera en AutoRent, para que siempre responda la IA o el modo local.
+6. Tiempos: 14 s por llamada a Gemini (con un reintento) y 120 s de espera en AutoRent, para que siempre responda la IA o el modo local.

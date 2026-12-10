@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!-- Recuperar contraseña: solicitar el código por correo. -->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recuperar contraseña | AutoRent</title>
+<link rel="stylesheet" th:href="@{/css/app.css}">
+<script th:if="${captchaActivo}" src="https://www.google.com/recaptcha/api.js?hl=es" async defer></script>
+</head>
+<body>
+<div th:replace="~{fragments/navbar :: navbar}">
+</div>
+<main class="container narrow">
+    <div th:replace="~{fragments/alerts :: alerts}">
+</div>
+    <section class="panel">
+        <h1>¿Olvidaste tu contraseña?</h1>
+        <div class="alert danger" th:if="${param.expirada}">La página expiró por seguridad. Vuelve a intentarlo.</div>
+        <p>Escribe el correo de tu cuenta y te enviaremos un código de 6 dígitos para crear una contraseña nueva.</p>
+        <form th:action="@{/recuperar}" method="post" class="form-grid single">
+            <label>Correo<input type="email" name="correo" required maxlength="120" autocomplete="email" autofocus>
+</label>
+            <div th:if="${captchaActivo}" class="captcha"><div class="g-recaptcha" th:attr="data-sitekey=${captchaClave}"></div></div>
+            <button class="btn primary" type="submit">Enviar código</button>
+        </form>
+        <p class="muted center"><a th:href="@{/login}">Volver al ingreso</a></p>
+    </section>
+</main>
+</body>
+</html>

@@ -679,3 +679,15 @@ img[src*="ilustracion.svg"] { object-fit:contain; background:#e3ebf3 }
     #asistente-alquiler {right:.6rem;bottom:.6rem}
     #panel-asesor {right:0;width:min(25rem,calc(100vw - 1.2rem));height:min(36rem,calc(100dvh - 5rem))}
 }
+
+/* ---- Unidad 3: seguridad de cuentas (captcha, Google, código por correo) ---- */
+.captcha {display:flex;justify-content:center;margin:.25rem 0}
+.g-recaptcha {min-height:78px}
+.acceso-google {margin-top:1rem}
+.separador {display:flex;align-items:center;gap:.75rem;color:var(--muted);font-size:.9rem;margin:.5rem 0 1rem}
+.separador::before,.separador::after {content:"";flex:1;border-top:1px solid var(--line)}
+.btn.google {display:flex;align-items:center;justify-content:center;gap:.6rem;width:100%;background:#fff;color:#1f1f1f;
+    border:1px solid #dadce0;font-weight:600}
+.btn.google:hover {background:#f8f9fa;border-color:#c6c9cc}
+input.codigo {font-size:1.6rem;letter-spacing:.5rem;text-align:center;font-weight:700}
+@media (max-width:380px) {.g-recaptcha {transform:scale(.88);transform-origin:0 0}}

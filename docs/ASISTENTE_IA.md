@@ -56,7 +56,7 @@ Crear una clave en Google AI Studio. Hay dos formas de dársela al microservicio
 
 - `GEMINI_API_KEY`: clave privada de Gemini. Solo la usa el microservicio.
 - `GEMINI_MODEL`: opcional; por defecto `gemini-3.5-flash-lite` (el más rápido para chat).
-- `GEMINI_MODEL_RESPALDO`: opcional; por defecto `gemini-3.6-flash`. Se usa 2 minutos si el principal responde "saturado" (HTTP 503) o no contesta a tiempo.
+- `GEMINI_MODEL_RESPALDO`: opcional; vacío por defecto. Si Gemini responde "saturado" (HTTP 503) o no contesta a tiempo, se reintenta una vez (con este modelo si se definió, o con el mismo). Si falla otra vez, responde el modo local.
 
 La clave entre servicios (la misma en AutoRent y en el microservicio) va en la PC en `config/application.properties`
 de cada proyecto, que no se sube a GitHub; en Railway va como variable `AUTORENT_CLAVE_SERVICIO`. Detalle en `MICROSERVICIOS.md`.

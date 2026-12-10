@@ -7,17 +7,27 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import pe.edu.upt.autorent.modelo.Usuario;
 import pe.edu.upt.autorent.repositorio.UsuarioRepositoryPort;
-/** Carga las credenciales y roles de usuario para Spring Security. */
+import pe.edu.upt.autorent.repositorio.VerificacionRepositoryPort;
+/**
+ * Carga las credenciales y roles de usuario para Spring Security.
+ * Si el correo de la cuenta todavía no está verificado, la cuenta se marca con "credenciales vencidas":
+ * Spring lo comprueba DESPUÉS de validar la contraseña, así no se revela nada a quien no la conoce, y el
+ * ingreso redirige a la pantalla para escribir el código.
+ */
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
     private final UsuarioRepositoryPort usuarios;
-    public CustomUserDetailsService(UsuarioRepositoryPort usuarios) { this.usuarios = usuarios; }
+    private final VerificacionRepositoryPort verificaciones;
+    public CustomUserDetailsService(UsuarioRepositoryPort usuarios, VerificacionRepositoryPort verificaciones) {
+        this.usuarios = usuarios;
+        this.verificaciones = verificaciones;
+    }
 
     @Override public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         Usuario u = usuarios.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("Usuario no encontrado"));
         return User.withUsername(u.username()).password(u.passwordHash()).roles(u.rol().name())
-                .disabled(!u.activo()).build();
+                .disabled(!u.activo()).credentialsExpired(!verificaciones.correoVerificado(u.id())).build();
     }
 }

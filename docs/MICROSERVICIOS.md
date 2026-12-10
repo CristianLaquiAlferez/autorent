@@ -64,7 +64,7 @@ AutoRent quedó dividido en **dos aplicaciones Spring Boot independientes** que 
 | `AUTORENT_URL` | | ✅ | Dirección de AutoRent (por defecto `http://localhost:8080`) |
 | `GEMINI_API_KEY` | | ✅ | Clave de Google AI Studio. Sin ella responde el modo local |
 | `GEMINI_MODEL` | | opcional | Por defecto `gemini-3.5-flash-lite` |
-| `GEMINI_MODEL_RESPALDO` | | opcional | Por defecto `gemini-3.6-flash`; se usa si el principal está saturado |
+| `GEMINI_MODEL_RESPALDO` | | opcional | Vacío: si Gemini falla, se reintenta una vez con el mismo modelo |
 
 La clave entre servicios se puede dar de dos formas (Spring Boot acepta ambas):
 

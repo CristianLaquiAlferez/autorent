@@ -21,6 +21,7 @@ public interface UsuarioJpaRepository extends JpaRepository<UsuarioEntity, Long>
     boolean existsByUsernameIgnoreCase(String username);
     boolean existsByDocumento(String documento);
     boolean existsByCorreoIgnoreCase(String correo);
+    Optional<UsuarioEntity> findFirstByCorreoIgnoreCase(String correo);
     boolean existsByDocumentoAndIdNot(String documento, Long id);
     boolean existsByCorreoIgnoreCaseAndIdNot(String correo, Long id);
 }

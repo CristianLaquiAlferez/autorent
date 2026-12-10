@@ -37,6 +37,14 @@ public final class ValidacionDatos {
             Map.entry("yaho.com", "yahoo.com"), Map.entry("yahooo.com", "yahoo.com"), Map.entry("yahoo.co", "yahoo.com"));
 
     /** Nombres o apellidos: de 2 a 80 caracteres, solo letras (con tildes y ñ), espacios, apóstrofo o guion. */
+    /** Contraseña: de 8 a 72 caracteres, con letras y números (72 es el límite de BCrypt). */
+    public static void contrasena(String password) {
+        if (password != null && password.length() > 72) throw new IllegalArgumentException("Uno de los campos supera el tamaño permitido.");
+        if (password == null || password.length() < 8) throw new IllegalArgumentException("La contraseña debe tener como mínimo 8 caracteres.");
+        if (!password.matches(".*[A-Za-zÁÉÍÓÚáéíóúÑñ].*") || !password.matches(".*\\d.*"))
+            throw new IllegalArgumentException("La contraseña debe combinar letras y números.");
+    }
+
     public static void nombre(String valor, String campo) {
         String v = valor == null ? "" : valor.trim();
         if (v.isEmpty()) throw new IllegalArgumentException("Ingrese " + campo + ".");

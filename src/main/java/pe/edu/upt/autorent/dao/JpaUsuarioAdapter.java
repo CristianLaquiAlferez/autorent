@@ -35,6 +35,7 @@ public class JpaUsuarioAdapter implements UsuarioRepositoryPort {
         return repository.bloquearPorId(id).map(JpaMapper::toDomain);
     }
     @Override @Transactional(readOnly = true) public Optional<Usuario> findByUsername(String username) { return repository.findByUsernameIgnoreCase(username).map(JpaMapper::toDomain); }
+    @Override @Transactional(readOnly = true) public Optional<Usuario> findByCorreo(String correo) { return repository.findFirstByCorreoIgnoreCase(correo).map(JpaMapper::toDomain); }
     @Override @Transactional(readOnly = true) public List<Usuario> findAll() { return repository.findAllByOrderByNombresAsc().stream().map(JpaMapper::toDomain).toList(); }
     @Override @Transactional(readOnly = true) public List<Usuario> findByRol(Rol rol) { return repository.findByRolOrderByNombresAsc(rol).stream().map(JpaMapper::toDomain).toList(); }
     @Override @Transactional(readOnly = true) public boolean existsByUsername(String username) { return repository.existsByUsernameIgnoreCase(username); }

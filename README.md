@@ -129,7 +129,7 @@ La integración usa **Gemini Function Calling**: el modelo decide qué consulta 
 4. Ingresa con una cuenta cliente. En la demo local puedes usar usuario **cliente**, contraseña **Cliente123*** si esa cuenta de demostración existe en tu base.
 5. Abre **Asistente virtual IA** en Inicio o Vehículos. Cuando la API responda, el chat mostrará **IA · Gemini**. Si la clave de Gemini falta o el proveedor no responde, aparecerá **Asistente local** y seguirán disponibles las consultas locales básicas. Si el microservicio está apagado, aparecerá **Asistente no disponible** y el resto de AutoRent funciona normalmente.
 
-El modelo predeterminado es `gemini-3.5-flash-lite` (con `gemini-3.6-flash` de respaldo si está saturado). Puedes cambiarlo mediante la variable de entorno **GEMINI_MODEL**. La clave se lee al iniciar Spring Boot, por lo que debes reiniciar el proyecto después de modificarla.
+El modelo predeterminado es `gemini-3.5-flash-lite` (si no responde a tiempo, se reintenta una vez y luego responde el modo local). Puedes cambiarlo mediante la variable de entorno **GEMINI_MODEL**. La clave se lee al iniciar Spring Boot, por lo que debes reiniciar el proyecto después de modificarla.
 
 ### Pruebas para la exposición
 

@@ -60,12 +60,9 @@ public class UsuarioService implements UsuarioUseCase {
         correo = limpiar(correo).toLowerCase(); telefono = limpiar(telefono); direccion = limpiar(direccion);
         if (username.length() < 4 || username.length() > 60) throw new IllegalArgumentException("El usuario debe tener entre 4 y 60 caracteres.");
         if (!username.matches("[a-z0-9._-]{4,60}")) throw new IllegalArgumentException("El usuario solo admite letras, números, punto, guion y guion bajo.");
-        if (nombres.length() > 80 || apellidos.length() > 80 || correo.length() > 120 || direccion.length() > 200 ||
-                password != null && password.length() > 72)
+        if (nombres.length() > 80 || apellidos.length() > 80 || correo.length() > 120 || direccion.length() > 200)
             throw new IllegalArgumentException("Uno de los campos supera el tamaño permitido.");
-        if (password == null || password.length() < 8) throw new IllegalArgumentException("La contraseña debe tener como mínimo 8 caracteres.");
-        if (!password.matches(".*[A-Za-zÁÉÍÓÚáéíóúÑñ].*") || !password.matches(".*\\d.*"))
-            throw new IllegalArgumentException("La contraseña debe combinar letras y números.");
+        ValidacionDatos.contrasena(password);
         // Formato de cada dato (reglas comunes en ValidacionDatos): nombres solo con letras, DNI real,
         // correo con formato y dominio bien escritos, teléfono peruano de celular o fijo.
         ValidacionDatos.nombre(nombres, "nombres");

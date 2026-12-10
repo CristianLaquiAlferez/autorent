@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- Recuperar contraseña: código y nueva contraseña. -->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nueva contraseña | AutoRent</title>
+<link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navbar :: navbar}">
+</div>
+<main class="container narrow">
+    <div th:replace="~{fragments/alerts :: alerts}">
+</div>
+    <section class="panel">
+        <h1>Crea una contraseña nueva</h1>
+        <p>Escribe el código que enviamos a <b th:text="${correo}">correo</b> y tu nueva contraseña.</p>
+        <form th:action="@{/recuperar/codigo}" method="post" class="form-grid single">
+            <input type="hidden" name="correo" th:value="${correo}">
+            <label>Código<input type="text" name="codigo" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" minlength="6"
+                autocomplete="one-time-code" autofocus class="codigo" placeholder="000000" title="Código de 6 dígitos">
+</label>
+            <label>Nueva contraseña<input type="password" name="password" required minlength="8" maxlength="72"
+                pattern="(?=.*[A-Za-zÁÉÍÓÚáéíóúÑñ])(?=.*[0-9]).{8,72}" autocomplete="new-password" title="Mínimo 8 caracteres, con letras y números">
+</label>
+            <label>Repite la contraseña<input type="password" name="confirmacion" required minlength="8" maxlength="72" autocomplete="new-password">
+</label>
+            <button class="btn primary" type="submit">Guardar contraseña</button>
+        </form>
+        <p class="muted center"><a th:href="@{/recuperar}">Pedir otro código</a> · <a th:href="@{/login}">Volver al ingreso</a></p>
+    </section>
+</main>
+</body>
+</html>

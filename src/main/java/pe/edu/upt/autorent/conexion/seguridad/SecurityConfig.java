@@ -17,6 +17,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.authentication.CredentialsExpiredException;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.web.authentication.AuthenticationFailureHandler;
+import pe.edu.upt.autorent.repositorio.CaptchaPort;
+import pe.edu.upt.autorent.servicio.contrato.CuentaSeguraUseCase;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 /** Configura el inicio de sesión (Spring Security) y qué rol puede entrar a cada ruta. */
 
 @Configuration
@@ -66,22 +74,59 @@ public class SecurityConfig {
         res.getWriter().write("{\"error\":\"" + mensaje + "\"}");
     }
 
+    /** Inicio de sesión con Google: después de que Google confirma a la persona, entra con su cuenta AutoRent. */
+    @Bean
+    GoogleLoginSuccessHandler googleLoginSuccessHandler(CuentaSeguraUseCase cuentas, CustomUserDetailsService detalles) {
+        return new GoogleLoginSuccessHandler(cuentas, detalles);
+    }
+
+    /**
+     * Seguridad de cuentas (Unidad 3):
+     * - Captcha "No soy un robot" antes de comprobar la contraseña (CaptchaLoginFilter), si hay claves de reCAPTCHA.
+     * - Si la contraseña es correcta pero el correo no está verificado, lleva a escribir el código enviado por correo.
+     * - "Continuar con Google" solo aparece si hay credenciales de Google (GoogleOAuthConfig).
+     */
     @Bean
     @Order(2)
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, CaptchaPort captcha,
+            ObjectProvider<ClientRegistrationRepository> google, GoogleLoginSuccessHandler googleExito) throws Exception {
+        if (google.getIfAvailable() != null) {
+            http.oauth2Login(o -> o.loginPage("/login")
+                    .successHandler(googleExito)
+                    .failureHandler((req, res, e) -> res.sendRedirect(req.getContextPath() + "/login?google_error")));
+        }
         http
+            .addFilterBefore(new CaptchaLoginFilter(captcha), UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/login", "/registro", "/css/**", "/js/**", "/autos", "/error", "/acceso-denegado").permitAll()
+                .requestMatchers("/", "/login", "/registro", "/registro/google", "/verificar-correo", "/verificar-correo/**",
+                        "/recuperar", "/recuperar/**", "/oauth2/**", "/login/oauth2/**",
+                        "/css/**", "/js/**", "/autos", "/error", "/acceso-denegado").permitAll()
                 .requestMatchers(HttpMethod.GET, "/autos/*/imagen", "/autos/*/ilustracion.svg").permitAll()
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/operaciones/**", "/reportes", "/reportes/**").hasAnyRole("ADMIN", "TRABAJADOR")
                 .requestMatchers("/reservas/**", "/mis-reservas", "/mis-reservas/**", "/pagos/**", "/mi-cuenta").hasRole("CLIENTE")
                 .requestMatchers("/inicio").authenticated()
                 .anyRequest().authenticated())
-            .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/inicio", true).permitAll())
+            .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/inicio", true)
+                    .failureHandler(fallaIngreso()).permitAll())
             .logout(logout -> logout.logoutSuccessUrl("/login?logout").permitAll())
             .exceptionHandling(ex -> ex.accessDeniedHandler(manejadorAccesoDenegado()));
         return http.build();
+    }
+
+    /**
+     * Ingreso fallido: si la contraseña era correcta pero falta verificar el correo, se pide el código;
+     * en cualquier otro caso, el mensaje general "Usuario o contraseña incorrectos".
+     */
+    private AuthenticationFailureHandler fallaIngreso() {
+        return (request, response, ex) -> {
+            String destino = "/login?error";
+            if (ex instanceof CredentialsExpiredException) {
+                String usuario = request.getParameter("username") == null ? "" : request.getParameter("username").strip();
+                destino = "/verificar-correo?usuario=" + URLEncoder.encode(usuario, StandardCharsets.UTF_8);
+            }
+            response.sendRedirect(request.getContextPath() + destino);
+        };
     }
 
     /**
@@ -100,7 +145,8 @@ public class SecurityConfig {
             if (ex instanceof CsrfException && sinSesion) {
                 // Vuelve al mismo formulario público (registro) o al ingreso, sin guardar nada de lo enviado.
                 String ruta = request.getRequestURI().substring(request.getContextPath().length());
-                String destino = "/registro".equals(ruta) ? "/registro?expirada" : "/login?expirada";
+                String destino = ruta.startsWith("/registro") ? "/registro?expirada"
+                        : ruta.startsWith("/recuperar") ? "/recuperar?expirada" : "/login?expirada";
                 response.sendRedirect(request.getContextPath() + destino);
                 return;
             }
