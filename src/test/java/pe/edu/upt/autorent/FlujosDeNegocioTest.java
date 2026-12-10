@@ -61,7 +61,6 @@ class FlujosDeNegocioTest {
     }
 
     private static final AtomicInteger SECUENCIA = new AtomicInteger(100);
-    private static final DatosTarjeta VISA_OK = new DatosTarjeta("4111111111111111", "Cliente Prueba", "12/30", "123");
 
     @Autowired private RelojAjustable reloj;
     @Autowired private ReservaUseCase reservas;
@@ -72,8 +71,13 @@ class FlujosDeNegocioTest {
     @Autowired private PagoRepositoryPort pagos;
     @Autowired private DevolucionRepositoryPort devoluciones;
     @Autowired private MockMvc mvc;
+    @Autowired private pe.edu.upt.autorent.soporte.PayPalDePrueba payPal;
 
-    @BeforeEach void reiniciarReloj() { reloj.reiniciar(); }
+    private ResultadoCobro pagar(String username, Long pagoId) {
+        return pe.edu.upt.autorent.soporte.PagosDePrueba.pagarConPayPal(pagosEnLinea, username, pagoId);
+    }
+
+    @BeforeEach void reiniciarReloj() { reloj.reiniciar(); payPal.modo = pe.edu.upt.autorent.soporte.PayPalDePrueba.Modo.APROBAR; }
 
     private LocalDate hoy() { return LocalDate.now(reloj); }
 
@@ -93,30 +97,32 @@ class FlujosDeNegocioTest {
         return reservas.buscarPagoEnLineaPendiente(usuario, r.id()).orElseThrow();
     }
 
-    private Reserva reservaConTarjeta(Usuario c, Auto a, int diasHastaInicio, int dias, String anticipo) {
+    private Reserva reservaConPayPal(Usuario c, Auto a, int diasHastaInicio, int dias, String anticipo) {
         return reservas.crearReservaOnline(c.username(), a.id(), hoy().plusDays(diasHastaInicio),
-                hoy().plusDays(diasHastaInicio + dias), new BigDecimal(anticipo), MetodoPago.TARJETA, null, null, null);
+                hoy().plusDays(diasHastaInicio + dias), new BigDecimal(anticipo), MetodoPago.PAYPAL, null);
     }
 
     // ------------------------------------------------------------------------------------------
 
     @Test
-    void pagoConTarjetaConfirmaLaReservaYEmiteBoleta() {
+    void pagoConPayPalConfirmaLaReservaYEmiteBoleta() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
-        Reserva r = reservaConTarjeta(c, a, 5, 3, "60.00");                      // total S/ 300
+        Reserva r = reservaConPayPal(c, a, 5, 3, "60.00");                      // total S/ 300
         assertEquals(EstadoReserva.PENDIENTE_PAGO, reservas.obtenerReserva(r.id()).estado());
         Pago pendiente = pagoPendiente(r, c.username());
 
-        ResultadoCobro rechazo = pagosEnLinea.pagarConTarjeta(c.username(), pendiente.id(),
-                new DatosTarjeta("4000000000009995", "Cliente", "12/30", "123"));
+        payPal.modo = pe.edu.upt.autorent.soporte.PayPalDePrueba.Modo.RECHAZAR;
+        ResultadoCobro rechazo = pagar(c.username(), pendiente.id());
         assertFalse(rechazo.aprobado());
         assertEquals(EstadoPago.PENDIENTE, pagos.findById(pendiente.id()).orElseThrow().estado());
 
-        ResultadoCobro cobro = pagosEnLinea.pagarConTarjeta(c.username(), pendiente.id(), VISA_OK);
+        payPal.modo = pe.edu.upt.autorent.soporte.PayPalDePrueba.Modo.APROBAR;
+        ResultadoCobro cobro = pagar(c.username(), pendiente.id());
         assertTrue(cobro.aprobado());
         Pago pagado = pagos.findById(pendiente.id()).orElseThrow();
         assertEquals(EstadoPago.CONFIRMADO, pagado.estado());
-        assertEquals("VISA **** 1111", pagado.detalle());
+        assertEquals("PayPal comprador@personal.example.com", pagado.detalle());
+        assertEquals(MetodoPago.PAYPAL, pagado.metodo());
         assertEquals(EstadoReserva.CONFIRMADA, reservas.obtenerReserva(r.id()).estado());
 
         Comprobante boleta = comprobantes.listarDeCliente(c.username()).get(0);
@@ -125,24 +131,24 @@ class FlujosDeNegocioTest {
         assertEquals(0, boleta.total().compareTo(new BigDecimal("60.00")));
         assertEquals(0, boleta.gravada().add(boleta.igv()).compareTo(boleta.total()));
         assertEquals(new BigDecimal("50.85"), boleta.gravada());
-        assertThrows(IllegalArgumentException.class, () -> pagosEnLinea.pagarConTarjeta(c.username(), pendiente.id(), VISA_OK),
+        assertThrows(IllegalArgumentException.class, () -> pagar(c.username(), pendiente.id()),
                 "un pago ya cobrado no se puede volver a cobrar");
     }
 
     @Test
-    void cancelarReembolsaLaTarjetaYEmiteNotaDeCredito() {
+    void cancelarReembolsaPorPayPalYEmiteNotaDeCredito() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
-        Reserva r = reservaConTarjeta(c, a, 10, 2, "200.00");
+        Reserva r = reservaConPayPal(c, a, 10, 2, "200.00");
         Pago p = pagoPendiente(r, c.username());
-        pagosEnLinea.pagarConTarjeta(c.username(), p.id(), VISA_OK);
+        pagar(c.username(), p.id());
 
         reservas.cancelarReserva(r.id(), c.username(), null);
 
         Devolucion d = devoluciones.findByReservaId(r.id()).get(0);
-        assertEquals(EstadoDevolucion.COMPLETADA, d.estado(), "la pasarela devuelve el dinero sin intervención del personal");
+        assertEquals(EstadoDevolucion.COMPLETADA, d.estado(), "PayPal devuelve el dinero sin intervención del personal");
         assertEquals("SISTEMA", d.completadoPor());
-        assertTrue(d.codigoOperacion().startsWith("SIMR-"));
-        assertEquals("Tarjeta **** 1111", d.telefonoDestino());
+        assertTrue(d.codigoOperacion().startsWith("REF-CAP-"));
+        assertEquals("Cuenta PayPal", d.telefonoDestino());
         List<Comprobante> lista = comprobantes.listarDeCliente(c.username());
         Comprobante nota = lista.stream().filter(x -> x.tipo() == TipoComprobante.NOTA_CREDITO).findFirst().orElseThrow();
         Comprobante boleta = lista.stream().filter(x -> x.tipo() == TipoComprobante.BOLETA).findFirst().orElseThrow();
@@ -151,38 +157,14 @@ class FlujosDeNegocioTest {
     }
 
     @Test
-    void yapeConCodigoDeAprobacionSeConfirmaSoloYSeDevuelveSolo() {
-        Usuario c = nuevoCliente(); Auto a = nuevoAuto();
-        Reserva r = reservas.crearReservaOnline(c.username(), a.id(), hoy().plusDays(10), hoy().plusDays(12),
-                new BigDecimal("60.00"), MetodoPago.YAPE_EN_LINEA, null, null, null);
-        Pago p = pagoPendiente(r, c.username());
-        // Códigos de prueba: incorrecto o sin saldo se rechazan y el pago sigue pendiente.
-        assertFalse(pagosEnLinea.pagarConYape(c.username(), p.id(), "951234567", "000000").aprobado());
-        assertFalse(pagosEnLinea.pagarConYape(c.username(), p.id(), "951234567", "111111").aprobado());
-        assertFalse(pagosEnLinea.pagarConYape(c.username(), p.id(), "12345", "123456").aprobado());
-        assertFalse(pagosEnLinea.pagarConYape(c.username(), p.id(), "951234567", "12ab56").aprobado());
-        ResultadoCobro ok = pagosEnLinea.pagarConYape(c.username(), p.id(), "951234567", "482915");
-        assertTrue(ok.aprobado());
-        assertEquals(EstadoReserva.CONFIRMADA, reservas.obtenerReserva(r.id()).estado());
-        assertThrows(IllegalArgumentException.class, () -> pagosEnLinea.pagarConYape(c.username(), p.id(), "951234567", "482915"));
-        assertTrue(comprobantes.listarDeCliente(c.username()).stream().anyMatch(x -> x.tipo() == TipoComprobante.BOLETA));
-        // Al cancelar, la pasarela devuelve el dinero al mismo Yape sin que intervenga la sucursal.
-        reservas.cancelarReserva(r.id(), c.username(), null);
-        Devolucion d = devoluciones.findByReservaId(r.id()).get(0);
-        assertEquals(EstadoDevolucion.COMPLETADA, d.estado());
-        assertTrue(d.codigoOperacion().startsWith("YSIMR-"));
-        assertEquals("Yape *****4567", d.telefonoDestino());
-    }
-
-    @Test
     void pagoSaldoEnLineaYPresencialEmitenSusBoletas() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
         Reserva r = reservas.crearReservaPresencial(c.id(), a.id(), hoy().plusDays(3), hoy().plusDays(5),
-                new BigDecimal("50.00"), MetodoPago.EFECTIVO, null, null, "999111222", "trabajador");
+                new BigDecimal("50.00"), MetodoPago.EFECTIVO, "999111222", "trabajador");
         Pago saldo = pagosEnLinea.iniciarPagoSaldo(c.username(), r.id());
         assertEquals(0, saldo.monto().compareTo(new BigDecimal("150.00")));
         assertEquals(saldo.id(), pagosEnLinea.iniciarPagoSaldo(c.username(), r.id()).id(), "no duplica el pago pendiente");
-        pagosEnLinea.pagarConTarjeta(c.username(), saldo.id(), VISA_OK);
+        pagar(c.username(), saldo.id());
         assertEquals(2, comprobantes.listarDeCliente(c.username()).stream().filter(x -> x.tipo() == TipoComprobante.BOLETA).count());
         assertEquals(0, pagos.totalConfirmado(r.id()).compareTo(new BigDecimal("200.00")));
     }
@@ -190,9 +172,9 @@ class FlujosDeNegocioTest {
     @Test
     void otroClienteNoPuedePagarNiVerElPagoAjeno() {
         Usuario duena = nuevoCliente(); Usuario intruso = nuevoCliente(); Auto a = nuevoAuto();
-        Reserva r = reservaConTarjeta(duena, a, 5, 1, "20.00");
+        Reserva r = reservaConPayPal(duena, a, 5, 1, "20.00");
         Pago p = pagoPendiente(r, duena.username());
-        assertThrows(IllegalArgumentException.class, () -> pagosEnLinea.pagarConTarjeta(intruso.username(), p.id(), VISA_OK));
+        assertThrows(IllegalArgumentException.class, () -> pagar(intruso.username(), p.id()));
         assertThrows(IllegalArgumentException.class, () -> pagosEnLinea.prepararCheckout(intruso.username(), p.id()));
         assertTrue(reservas.buscarPagoEnLineaPendiente(intruso.username(), r.id()).isEmpty());
     }
@@ -200,7 +182,7 @@ class FlujosDeNegocioTest {
     @Test
     void elPersonalNoConfirmaPagosEnLineaAMano() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
-        Reserva r = reservaConTarjeta(c, a, 5, 1, "20.00");
+        Reserva r = reservaConPayPal(c, a, 5, 1, "20.00");
         Pago p = pagoPendiente(r, c.username());
         assertThrows(IllegalArgumentException.class, () -> reservas.confirmarPago(p.id(), "trabajador"));
     }
@@ -208,17 +190,17 @@ class FlujosDeNegocioTest {
     @Test
     void unClienteNoPuedeAcapararAutosSinPagar() {
         Usuario c = nuevoCliente();
-        reservaConTarjeta(c, nuevoAuto(), 5, 1, "20.00");
-        reservaConTarjeta(c, nuevoAuto(), 5, 1, "20.00");
+        reservaConPayPal(c, nuevoAuto(), 5, 1, "20.00");
+        reservaConPayPal(c, nuevoAuto(), 5, 1, "20.00");
         Auto tercero = nuevoAuto();
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> reservaConTarjeta(c, tercero, 5, 1, "20.00"));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> reservaConPayPal(c, tercero, 5, 1, "20.00"));
         assertTrue(ex.getMessage().contains("esperando pago"));
     }
 
     @Test
     void pagoEnLineaAbandonadoSeAnulaYLaReservaVenceSinPago() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
-        Reserva r = reservaConTarjeta(c, a, 5, 2, "40.00");
+        Reserva r = reservaConPayPal(c, a, 5, 2, "40.00");
         Pago p = pagoPendiente(r, c.username());
 
         reloj.avanzar(Duration.ofMinutes(31));
@@ -229,25 +211,29 @@ class FlujosDeNegocioTest {
         reloj.avanzar(Duration.ofHours(24));
         reservas.vencerReservasSinPago();
         assertEquals(EstadoReserva.VENCIDA, reservas.obtenerReserva(r.id()).estado(), "el auto vuelve a quedar libre");
-        assertDoesNotThrow(() -> reservaConTarjeta(nuevoCliente(), a, 4, 2, "40.00"));
+        assertDoesNotThrow(() -> reservaConPayPal(nuevoCliente(), a, 4, 2, "40.00"));
     }
 
     @Test
-    void unYapeEsperandoValidacionNoVenceAutomaticamente() {
+    void unaReservaEnEfectivoQueNoSePagaEn24HorasVenceSola() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
         Reserva r = reservas.crearReservaOnline(c.username(), a.id(), hoy().plusDays(5), hoy().plusDays(6),
-                new BigDecimal("20.00"), MetodoPago.YAPE, "999888777", "YP-" + SECUENCIA.incrementAndGet(), null);
-        reloj.avanzar(Duration.ofHours(30));
+                new BigDecimal("20.00"), MetodoPago.EFECTIVO, "999888777");
+        reloj.avanzar(Duration.ofHours(23));
         reservas.vencerReservasSinPago();
-        assertEquals(EstadoReserva.PENDIENTE_VALIDACION, reservas.obtenerReserva(r.id()).estado());
+        assertEquals(EstadoReserva.PENDIENTE_PAGO, reservas.obtenerReserva(r.id()).estado(), "aún dentro del plazo");
+        reloj.avanzar(Duration.ofHours(2));
+        reservas.vencerReservasSinPago();
+        assertEquals(EstadoReserva.VENCIDA, reservas.obtenerReserva(r.id()).estado());
+        assertTrue(autos.fechasOcupadas(a.id()).isEmpty(), "el auto queda libre");
     }
 
     @Test
     void clienteQueNoSePresentaPierdeElAnticipoYSeLeDevuelveElSaldo() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
         Reserva r = reservas.crearReservaPresencial(c.id(), a.id(), hoy().plusDays(1), hoy().plusDays(3),
-                new BigDecimal("60.00"), MetodoPago.EFECTIVO, null, null, "999111222", "trabajador");
-        reservas.registrarPagoSaldo(r.id(), new BigDecimal("140.00"), MetodoPago.EFECTIVO, null, null, null, "trabajador");
+                new BigDecimal("60.00"), MetodoPago.EFECTIVO, "999111222", "trabajador");
+        reservas.registrarPagoSaldo(r.id(), new BigDecimal("140.00"), MetodoPago.EFECTIVO, null, "trabajador");
 
         reloj.avanzar(Duration.ofDays(3));
         reservas.marcarNoPresentados();
@@ -262,7 +248,7 @@ class FlujosDeNegocioTest {
     void devolucionTardiaGeneraCargoQueSeCobraConBoleta() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
         Reserva r = reservas.crearReservaPresencial(c.id(), a.id(), hoy(), hoy().plusDays(2),
-                new BigDecimal("200.00"), MetodoPago.EFECTIVO, null, null, "999111222", "trabajador");
+                new BigDecimal("200.00"), MetodoPago.EFECTIVO, "999111222", "trabajador");
         reservas.entregarVehiculo(r.id(), "trabajador", "45000 km, tanque lleno");
 
         reloj.avanzar(Duration.ofDays(4));                                      // vuelve 2 días tarde
@@ -273,7 +259,7 @@ class FlujosDeNegocioTest {
         assertEquals(0, cerrada.total().compareTo(new BigDecimal("400.00")));
         assertEquals(4, cerrada.dias());
         assertTrue(cerrada.observacion().contains("2 día(s) de retraso"));
-        Pago cargo = reservas.registrarPagoSaldo(r.id(), new BigDecimal("200.00"), MetodoPago.EFECTIVO, null, null, null, "trabajador");
+        Pago cargo = reservas.registrarPagoSaldo(r.id(), new BigDecimal("200.00"), MetodoPago.EFECTIVO, null, "trabajador");
         assertEquals(EstadoPago.CONFIRMADO, cargo.estado());
         assertEquals(2, comprobantes.listarDeCliente(c.username()).size());
     }
@@ -283,22 +269,21 @@ class FlujosDeNegocioTest {
         // Efectivo que aún no llevó a la sucursal: no hay nada que devolver, puede cancelar y el auto queda libre.
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
         Reserva enEfectivo = reservas.crearReservaOnline(c.username(), a.id(), hoy().plusDays(1), hoy().plusDays(2),
-                new BigDecimal("50.00"), MetodoPago.EFECTIVO, null, null, "999111222");
+                new BigDecimal("50.00"), MetodoPago.EFECTIVO, "999111222");
         assertTrue(reservas.reservasCancelables(List.of(enEfectivo), reservas.listarPagosDeCliente(c.username())).contains(enEfectivo.id()));
         reservas.cancelarReserva(enEfectivo.id(), c.username(), null);
         assertEquals(EstadoReserva.CANCELADA, reservas.obtenerReserva(enEfectivo.id()).estado());
-        // Yape enviado y por validar: el dinero pudo haber llegado, así que debe esperar a la sucursal.
-        Reserva conYape = reservas.crearReservaOnline(c.username(), a.id(), hoy().plusDays(1), hoy().plusDays(2),
-                new BigDecimal("50.00"), MetodoPago.YAPE, "999111222", "YAPE-TARDE-01", null);
-        assertFalse(reservas.reservasCancelables(List.of(conYape), reservas.listarPagosDeCliente(c.username())).contains(conYape.id()));
-        assertThrows(IllegalArgumentException.class, () -> reservas.cancelarReserva(conYape.id(), c.username(), null));
+        // Pago en línea en curso (PayPal): el cobro pudo completarse, así que debe esperar a que termine o venza.
+        Reserva conPayPal = reservaConPayPal(c, a, 1, 1, "50.00");
+        assertFalse(reservas.reservasCancelables(List.of(conPayPal), reservas.listarPagosDeCliente(c.username())).contains(conPayPal.id()));
+        assertThrows(IllegalArgumentException.class, () -> reservas.cancelarReserva(conPayPal.id(), c.username(), null));
     }
 
     @Test
     void elPersonalPuedeAnularDentroDeLas24HorasPeroElClienteNo() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
         Reserva r = reservas.crearReservaPresencial(c.id(), a.id(), hoy().plusDays(1), hoy().plusDays(2),
-                new BigDecimal("50.00"), MetodoPago.EFECTIVO, null, null, "999111222", "trabajador");
+                new BigDecimal("50.00"), MetodoPago.EFECTIVO, "999111222", "trabajador");
         assertThrows(IllegalArgumentException.class, () -> reservas.cancelarReserva(r.id(), c.username(), null));
         reservas.cancelarReserva(r.id(), "trabajador", "Auto averiado");
         assertEquals(EstadoReserva.CANCELADA, reservas.obtenerReserva(r.id()).estado());
@@ -309,7 +294,7 @@ class FlujosDeNegocioTest {
     void elMantenimientoProgramadoRespetaSusFechasYEntraAlTallerCuandoVuelveElAuto() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
         Reserva r = reservas.crearReservaPresencial(c.id(), a.id(), hoy(), hoy().plusDays(1),
-                new BigDecimal("100.00"), MetodoPago.EFECTIVO, null, null, "999111222", "trabajador");
+                new BigDecimal("100.00"), MetodoPago.EFECTIVO, "999111222", "trabajador");
         // Hoy no: el auto sale hoy en ese alquiler.
         assertThrows(IllegalArgumentException.class,
                 () -> autos.iniciarMantenimiento(a.id(), "Cambio de aceite", hoy(), hoy()));
@@ -320,7 +305,7 @@ class FlujosDeNegocioTest {
         // Nadie puede reservar los días del taller, ni otro mantenimiento encima.
         Usuario c2 = nuevoCliente();
         IllegalArgumentException choque = assertThrows(IllegalArgumentException.class, () -> reservas.crearReservaPresencial(
-                c2.id(), a.id(), hoy().plusDays(2), hoy().plusDays(3), new BigDecimal("100.00"), MetodoPago.EFECTIVO, null, null, "999111222", "trabajador"));
+                c2.id(), a.id(), hoy().plusDays(2), hoy().plusDays(3), new BigDecimal("100.00"), MetodoPago.EFECTIVO, "999111222", "trabajador"));
         assertTrue(choque.getMessage().contains("mantenimiento"));
         assertThrows(IllegalArgumentException.class,
                 () -> autos.iniciarMantenimiento(a.id(), "Revisión de frenos", hoy().plusDays(2), hoy().plusDays(4)));
@@ -336,7 +321,7 @@ class FlujosDeNegocioTest {
         assertEquals(EstadoAuto.MANTENIMIENTO, autos.obtener(a.id()).estado());
         // Mientras está en el taller se puede reservar para después del mantenimiento.
         Reserva despues = reservas.crearReservaPresencial(c2.id(), a.id(), hoy().plusDays(2), hoy().plusDays(3),
-                new BigDecimal("100.00"), MetodoPago.EFECTIVO, null, null, "999111222", "trabajador");
+                new BigDecimal("100.00"), MetodoPago.EFECTIVO, "999111222", "trabajador");
         assertNotNull(despues.id());
         Long enTaller = autos.listarMantenimientos().stream()
                 .filter(m -> m.autoId().equals(a.id()) && m.estado() == EstadoMantenimiento.EN_PROCESO).findFirst().orElseThrow().id();
@@ -345,16 +330,13 @@ class FlujosDeNegocioTest {
     }
 
     @Test
-    void elPersonalLiberaUnaReservaConYapeSinValidarCuandoPasoSuInicio() {
+    void elPersonalLiberaUnaReservaSinPagoCuandoPasoSuInicio() {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
         Reserva r = reservas.crearReservaOnline(c.username(), a.id(), hoy().plusDays(1), hoy().plusDays(2),
-                new BigDecimal("40.00"), MetodoPago.YAPE, "999111222", "YAPE-VENCE-" + a.id(), null);
+                new BigDecimal("40.00"), MetodoPago.EFECTIVO, "999111222");
         // Antes del inicio no se puede liberar.
         assertThrows(IllegalArgumentException.class, () -> reservas.vencerReservaSinPago(r.id(), "trabajador"));
         reloj.avanzar(Duration.ofDays(2));
-        // La tarea automática no toca un Yape por validar (el cliente pudo haber pagado): decide el personal.
-        reservas.vencerReservasSinPago();
-        assertEquals(EstadoReserva.PENDIENTE_VALIDACION, reservas.obtenerReserva(r.id()).estado());
         reservas.vencerReservaSinPago(r.id(), "trabajador");
         assertEquals(EstadoReserva.VENCIDA, reservas.obtenerReserva(r.id()).estado());
         assertTrue(pagos.findByReservaId(r.id()).stream().allMatch(p -> p.estado() == EstadoPago.RECHAZADO));
@@ -371,23 +353,27 @@ class FlujosDeNegocioTest {
         assertTrue(autos.fechasOcupadas(a.id()).isEmpty());
         Usuario c = nuevoCliente();
         assertNotNull(reservas.crearReservaPresencial(c.id(), a.id(), hoy().plusDays(10), hoy().plusDays(11),
-                new BigDecimal("100.00"), MetodoPago.EFECTIVO, null, null, "999111222", "trabajador").id());
+                new BigDecimal("100.00"), MetodoPago.EFECTIVO, "999111222", "trabajador").id());
         assertEquals(1, autos.fechasOcupadas(a.id()).size());
     }
 
     @Test
     void lasPantallasNuevasSeMuestranYElPdfDeLaBoletaSeDescarga() throws Exception {
         Usuario c = nuevoCliente(); Auto a = nuevoAuto();
-        Reserva r = reservaConTarjeta(c, a, 6, 2, "40.00");
+        Reserva r = reservaConPayPal(c, a, 6, 2, "40.00");
         Pago p = pagoPendiente(r, c.username());
         mvc.perform(get("/pagos/" + p.id() + "/pagar").with(user(c.username()).roles("CLIENTE")))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Tarjetas de prueba")));
-        mvc.perform(post("/pagos/" + p.id() + "/tarjeta").with(csrf()).with(user(c.username()).roles("CLIENTE"))
-                        .param("numero", "4111 1111 1111 1111").param("titular", "Cliente Prueba")
-                        .param("vencimiento", "12/30").param("cvv", "123"))
-                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/mis-reservas"))
-                .andExpect(flash().attributeExists("ok"));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("paypal-botones")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Tarjeta Visa"))));
+        // El botón de PayPal crea la orden y, al aprobarla, el servidor la captura.
+        String orden = mvc.perform(post("/pagos/" + p.id() + "/paypal/orden").with(csrf()).with(user(c.username()).roles("CLIENTE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString().replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+        mvc.perform(post("/pagos/" + p.id() + "/paypal/capturar").with(csrf()).with(user(c.username()).roles("CLIENTE"))
+                        .contentType("application/json").content("{\"orderID\":\"" + orden + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.aprobado").value(true));
+        mvc.perform(post("/pagos/" + p.id() + "/tarjeta").with(csrf()).with(user(c.username()).roles("CLIENTE")))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/mis-reservas").with(user(c.username()).roles("CLIENTE")))
                 .andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("B001-")));

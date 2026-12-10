@@ -81,21 +81,20 @@ class AutoRentIntegracionTest {
                 .param("autoId", auto.id().toString())
                 .param("fechaInicio", inicio.toString()).param("fechaFin", fin.toString())
                 .param("montoAnticipo", anticipo.toPlainString())
-                .param("metodoPago", "YAPE").param("telefonoYape", "999888777")
-                .param("codigoOperacion", "HTTP-YAPE-001"))
+                .param("metodoPago", "EFECTIVO").param("telefonoDevolucion", "999888777"))
             .andExpect(status().is3xxRedirection())
             .andExpect(redirectedUrl("/mis-reservas"));
         List<Reserva> creadas = reservas.listarReservas("cliente");
         assertEquals(1, creadas.size());
-        assertEquals(EstadoReserva.PENDIENTE_VALIDACION, creadas.get(0).estado());
+        assertEquals(EstadoReserva.PENDIENTE_PAGO, creadas.get(0).estado());
     }
 
     @Test
-    void anticipoYapeCancelacionYReembolsoPersisten() {
+    void anticipoEnEfectivoCancelacionYDevolucionPersisten() {
         Auto auto = autos.listarDisponibles().get(0);
         LocalDate inicio = LocalDate.now().plusDays(7);
         Reserva r = reservas.crearReservaOnline("cliente", auto.id(), inicio, inicio.plusDays(2),
-                new BigDecimal("60.00"), MetodoPago.YAPE, "999888777", "INTEG-001", null);
+                new BigDecimal("60.00"), MetodoPago.EFECTIVO, "999888777");
         Pago p = reservas.listarPagosDeCliente("cliente").get(0);
         assertEquals(EstadoPago.PENDIENTE, p.estado());
         reservas.confirmarPago(p.id(), "trabajador");
@@ -104,21 +103,20 @@ class AutoRentIntegracionTest {
         assertEquals(EstadoReserva.CANCELADA, reservas.obtenerReserva(r.id()).estado());
         Devolucion d = reservas.listarDevolucionesDeCliente("cliente").get(0);
         assertEquals("999888777", d.telefonoDestino());
-        reservas.completarDevolucion(d.id(), "trabajador", "YAPE-DEV-01");
+        reservas.completarDevolucion(d.id(), "trabajador", "TRANSF-DEV-01");
         assertEquals(EstadoDevolucion.COMPLETADA, reservas.listarDevolucionesDeCliente("cliente").get(0).estado());
     }
 
     @Test
-    void pagoSaldoYapeNoPermiteEntregaSinValidacion() {
+    void laEntregaExigeElSaldoPagado() {
         Auto auto = autos.listarDisponibles().get(0);
         Long clienteId = usuarios.buscarPorUsername("cliente").orElseThrow().id();
         Reserva r = reservas.crearReservaPresencial(clienteId, auto.id(), LocalDate.now(), LocalDate.now().plusDays(1),
-                new BigDecimal("30.00"), MetodoPago.EFECTIVO, null, null, "999555555", "trabajador");
-        Pago saldo = reservas.registrarPagoSaldo(r.id(), auto.tarifaDiaria().subtract(new BigDecimal("30.00")), MetodoPago.YAPE,
-                "999777666", "INTEG-002", null, "trabajador");
-        assertEquals(EstadoPago.PENDIENTE, saldo.estado());
+                new BigDecimal("30.00"), MetodoPago.EFECTIVO, "999555555", "trabajador");
         assertThrows(IllegalArgumentException.class, () -> reservas.entregarVehiculo(r.id(), "trabajador", "45000 km, tanque lleno"));
-        reservas.confirmarPago(saldo.id(), "trabajador");
+        Pago saldo = reservas.registrarPagoSaldo(r.id(), auto.tarifaDiaria().subtract(new BigDecimal("30.00")), MetodoPago.EFECTIVO,
+                null, "trabajador");
+        assertEquals(EstadoPago.CONFIRMADO, saldo.estado(), "El efectivo en mostrador queda confirmado al momento");
         reservas.entregarVehiculo(r.id(), "trabajador", "45000 km, tanque lleno");
         assertEquals(EstadoReserva.EN_CURSO, reservas.obtenerReserva(r.id()).estado());
         reservas.recibirVehiculo(r.id(), "trabajador", "Sin daños", null, null);
@@ -130,11 +128,10 @@ class AutoRentIntegracionTest {
         Auto auto = autos.listarDisponibles().get(0);
         LocalDate inicio = LocalDate.now().plusDays(7);
         Reserva r = reservas.crearReservaOnline("cliente", auto.id(), inicio, inicio.plusDays(1),
-                new BigDecimal("30.00"), MetodoPago.YAPE, "999888777", "INTEG-003", null);
+                new BigDecimal("30.00"), MetodoPago.EFECTIVO, "999888777");
         Pago original = reservas.listarPagosDeCliente("cliente").get(0);
-        reservas.rechazarPago(original.id(), "trabajador", "El Yape no llegó");
-        reservas.reintentarAnticipo("cliente", r.id(), new BigDecimal("30.00"), MetodoPago.YAPE,
-                "999888777", "INTEG-004", null);
+        reservas.rechazarPago(original.id(), "trabajador", "El cliente no llevó el efectivo");
+        reservas.reintentarAnticipo("cliente", r.id(), new BigDecimal("30.00"), MetodoPago.EFECTIVO, "999888777");
         assertEquals(2, reservas.listarPagosDeCliente("cliente").size());
         Pago nuevo = reservas.listarPagosDeCliente("cliente").stream()
                 .filter(p -> p.estado() == EstadoPago.PENDIENTE).findFirst().orElseThrow();
@@ -147,10 +144,10 @@ class AutoRentIntegracionTest {
         Auto auto = autos.listarDisponibles().get(0);
         LocalDate inicio = LocalDate.now().plusDays(7);
         reservas.crearReservaOnline("cliente", auto.id(), inicio, inicio.plusDays(3),
-                new BigDecimal("90.00"), MetodoPago.YAPE, "999888777", "INTEG-005", null);
+                new BigDecimal("90.00"), MetodoPago.EFECTIVO, "999888777");
         assertThrows(IllegalArgumentException.class, () -> reservas.crearReservaOnline("cliente", auto.id(),
                 inicio.plusDays(1), inicio.plusDays(4), new BigDecimal("90.00"),
-                MetodoPago.YAPE, "999888777", "INTEG-006", null));
+                MetodoPago.EFECTIVO, "999888777"));
     }
     @Test
     void consultasOptimizadasMantienenSaldosYFiltrosDeCliente() {
@@ -158,18 +155,15 @@ class AutoRentIntegracionTest {
         Long clienteId = usuarios.buscarPorUsername("cliente").orElseThrow().id();
         LocalDate inicio = LocalDate.now().plusDays(7);
         Reserva reserva = reservas.crearReservaPresencial(clienteId, auto.id(), inicio, inicio.plusDays(1),
-                new BigDecimal("30.00"), MetodoPago.EFECTIVO, null, null, "999555555", "trabajador");
+                new BigDecimal("30.00"), MetodoPago.EFECTIVO, "999555555", "trabajador");
 
         assertTrue(reservaRepository.existsReservaActiva(auto.id(), EstadoReserva.BLOQUEAN_DISPONIBILIDAD));
         assertEquals(0, pagos.totalConfirmado(reserva.id()).compareTo(new BigDecimal("30.00")));
         assertFalse(pagos.existePendiente(reserva.id()));
         assertEquals(1, pagos.findByClienteId(clienteId).size());
 
-        Pago pendiente = reservas.registrarPagoSaldo(reserva.id(), auto.tarifaDiaria().subtract(new BigDecimal("30.00")),
-                MetodoPago.YAPE, "999777666", "OPT-001", null, "trabajador");
-        assertTrue(pagos.existePendiente(reserva.id()));
-        assertEquals(0, pagos.totalConfirmado(reserva.id()).compareTo(new BigDecimal("30.00")));
-        reservas.confirmarPago(pendiente.id(), "trabajador");
+        reservas.registrarPagoSaldo(reserva.id(), auto.tarifaDiaria().subtract(new BigDecimal("30.00")),
+                MetodoPago.EFECTIVO, null, "trabajador");
         assertFalse(pagos.existePendiente(reserva.id()));
         assertEquals(0, pagos.totalConfirmado(reserva.id()).compareTo(auto.tarifaDiaria()));
         assertEquals(2, pagos.findByClienteId(clienteId).size());

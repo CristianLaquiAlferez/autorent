@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 /**
  * Modelo de negocio de un pago de anticipo o saldo.
- * codigoOperacion: código de Yape o identificador de la transacción en la pasarela.
+ * codigoOperacion: identificador de la transacción en PayPal (o el código de un pago histórico).
  * detalle: datos visibles del medio en línea (por ejemplo "VISA **** 1111"); nunca el número completo de la tarjeta.
  *
  * Trazabilidad: cada pago guarda QUIÉN lo registró y CUÁNDO (registradoPor / registradoEn)
@@ -39,7 +39,7 @@ public record Pago(Long id, Long reservaId, BigDecimal monto, MetodoPago metodo,
                 registradoEn, procesadoEn, registradoPor, detallePasarela, procesadoPor, observacion);
     }
 
-    /** Texto corto para la bitácora, por ejemplo "Anticipo S/ 120.00 - Yape (op. ABC123)". */
+    /** Texto corto para la bitácora, por ejemplo "Anticipo S/ 120.00 - PayPal (op. 5TY12345)". */
     public String resumen() {
         String base = (tipo == TipoPago.ANTICIPO ? "Anticipo" : "Saldo") + " S/ " + monto + " - " + metodo.getEtiqueta();
         if (detalle != null && !detalle.isBlank()) base += " " + detalle;

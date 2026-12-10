@@ -2,7 +2,7 @@
 <!--
   Historial de pagos y cuadre de caja (personal).
   Muestra todos los pagos del periodo con quién los registró y quién los procesó,
-  y el total confirmado por método para comparar con el efectivo en caja, el Yape y la pasarela.
+  y el total confirmado por método para comparar con el efectivo en caja y el panel de PayPal.
 -->
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
@@ -34,7 +34,7 @@
     <label>Método
       <select name="metodo">
         <option value="">Todos</option>
-        <option th:each="m : ${metodos}" th:value="${m}" th:text="${m.etiqueta}" th:selected="${m == metodo}">Yape</option>
+        <option th:each="m : ${metodos}" th:value="${m}" th:text="${m.etiqueta}" th:selected="${m == metodo}">Efectivo</option>
       </select>
     </label>
     <label>Estado
@@ -57,7 +57,7 @@
     <div class="stat"><span>Neto (cobrado - devoluciones)</span><strong th:text="|S/ ${#numbers.formatDecimal(caja.neto,1,2)}|">0</strong></div>
   </div>
   <h3>Cobrado por método</h3>
-  <p class="muted">Compare cada monto con lo que realmente hay: efectivo en caja, movimientos del Yape de la empresa y el panel de la pasarela.</p>
+  <p class="muted">Compare cada monto con lo que realmente hay: efectivo en caja y el panel de PayPal.</p>
   <div class="table-wrap"><table>
     <thead><tr><th>Método</th><th>Total confirmado</th><th>Dónde se verifica</th></tr></thead>
     <tbody>
@@ -66,10 +66,17 @@
         <td th:text="|S/ ${#numbers.formatDecimal(caja.totalPorMetodo.get(m),1,2)}|">0</td>
         <td class="muted" th:switch="${m.name()}">
           <span th:case="'EFECTIVO'">Arqueo de la caja de la sucursal</span>
-          <span th:case="'YAPE'">Movimientos del Yape de la empresa (código de operación)</span>
-          <span th:case="*">Panel de la pasarela de pagos (código de transacción)</span>
+          <span th:case="*">Panel de PayPal (código de transacción)</span>
         </td>
       </tr>
+      <th:block th:with="M=${T(pe.edu.upt.autorent.modelo.MetodoPago)},
+                   historico=${caja.totalPorMetodo.get(M.YAPE).add(caja.totalPorMetodo.get(M.TARJETA)).add(caja.totalPorMetodo.get(M.YAPE_EN_LINEA))}">
+      <tr th:if="${historico.signum() > 0}">
+        <td>Otros (histórico)</td>
+        <td th:text="|S/ ${#numbers.formatDecimal(historico,1,2)}|">0</td>
+        <td class="muted">Pagos antiguos con medios que ya no se aceptan</td>
+      </tr>
+      </th:block>
     </tbody>
   </table></div>
 </section>
@@ -85,7 +92,7 @@
       <td><a th:href="@{/operaciones/reservas/{id}(id=${p.reservaId})}" th:text="${p.reservaId}">1</a></td>
       <td th:text="${res == null ? '-' : res.cliente.nombres + ' ' + res.cliente.apellidos}">Cliente</td>
       <td th:text="${p.tipo}">ANTICIPO</td>
-      <td><span th:text="${p.metodo.etiqueta}">Yape</span>
+      <td><span th:text="${p.metodo.etiqueta}">Efectivo</span>
         <small class="bloque muted" th:if="${p.detalle != null}" th:text="${p.detalle}">VISA</small></td>
       <td th:text="|S/ ${#numbers.formatDecimal(p.monto,1,2)}|">0</td>
       <td th:text="${p.codigoOperacion == null ? '-' : p.codigoOperacion}">-</td>
@@ -110,7 +117,7 @@
     <tr th:each="v : ${caja.devolucionesPeriodo}">
       <td th:text="${v.id}">1</td>
       <td><a th:href="@{/operaciones/reservas/{id}(id=${v.reservaId})}" th:text="${v.reservaId}">1</a></td>
-      <td th:text="${v.metodo.etiqueta}">Yape</td>
+      <td th:text="${v.metodo.etiqueta}">Efectivo</td>
       <td th:text="|S/ ${#numbers.formatDecimal(v.monto,1,2)}|">0</td>
       <td th:text="${v.telefonoDestino}">tel</td>
       <td th:text="${v.estado}">PENDIENTE</td>

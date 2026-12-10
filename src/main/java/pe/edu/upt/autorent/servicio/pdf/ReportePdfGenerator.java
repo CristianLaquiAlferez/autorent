@@ -56,7 +56,7 @@ public final class ReportePdfGenerator {
                     valor(p.estado()), fecha(p.registradoEn())));
         }
         doc.tabla("HISTORIAL COMPLETO DE PAGOS",
-                new String[]{"ID", "Reserva", "Tipo", "Método", "Monto", "Yape / efectivo", "Operación", "Estado", "Registrado"},
+                new String[]{"ID", "Reserva", "Tipo", "Método", "Monto", "Teléfono", "Operación", "Estado", "Registrado"},
                 new double[]{0.5, 0.6, 0.78, 0.75, 0.85, 1.15, 1.1, 0.95, 1.32}, pagos);
 
         List<List<String>> devoluciones = new ArrayList<>();

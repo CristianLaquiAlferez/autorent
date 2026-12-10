@@ -38,16 +38,10 @@ public class ReservaController {
     private final PagoEnLineaUseCase pagosEnLinea;
     private final ComprobanteUseCase comprobantes;
     private final ConsultaReservaUseCase consultas;
-    @Value("${autorent.yape.numero:999000000}") private String yapeNegocio;
-    @Value("${autorent.yape.titular:AutoRent}") private String titularYape;
-
-    private final pe.edu.upt.autorent.servicio.MetodosPagoHabilitados metodosHabilitados;
 
     public ReservaController(AutoUseCase autos, ReservaUseCase reservas, PagoEnLineaUseCase pagosEnLinea,
-                             ComprobanteUseCase comprobantes, ConsultaReservaUseCase consultas, Clock reloj,
-                             pe.edu.upt.autorent.servicio.MetodosPagoHabilitados metodosHabilitados) {
+                             ComprobanteUseCase comprobantes, ConsultaReservaUseCase consultas, Clock reloj) {
         this.reloj = reloj;
-        this.metodosHabilitados = metodosHabilitados;
         this.autos = autos; this.reservas = reservas; this.pagosEnLinea = pagosEnLinea; this.comprobantes = comprobantes;
         this.consultas = consultas;
     }
@@ -67,10 +61,10 @@ public class ReservaController {
 
     /** Métodos que puede elegir el cliente en la web (PayPal solo si está configurado). */
     private List<MetodoPago> metodosDisponibles() {
-        return metodosHabilitados.paraClienteWeb(pagosEnLinea.payPalDisponible());
+        return MetodoPago.paraClienteWeb(pagosEnLinea.payPalDisponible());
     }
 
-    /** Formulario de reserva de un vehículo; muestra el número Yape de la empresa. */
+    /** Formulario de reserva de un vehículo (efectivo en la sucursal o PayPal en línea). */
     @GetMapping("/reservas/nueva/{autoId}") public String nueva(@PathVariable Long autoId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
@@ -104,8 +98,6 @@ public class ReservaController {
         model.addAttribute("fechaMinima", hoy); // no se puede reservar en fechas pasadas
         model.addAttribute("fechaMaxima", hoy.plusDays(ReglasAlquiler.MAXIMO_DIAS_ANTICIPACION));
         model.addAttribute("maximoDias", ReglasAlquiler.MAXIMO_DIAS_ALQUILER);
-        model.addAttribute("yapeNegocio", yapeNegocio);
-        model.addAttribute("titularYape", titularYape);
         return "reservas/nueva";
     }
 
@@ -114,12 +106,12 @@ public class ReservaController {
             Authentication authentication, RedirectAttributes flash) {
         try {
             var reserva = reservas.crearReservaOnline(authentication.getName(), f.getAutoId(), f.getFechaInicio(), f.getFechaFin(),
-                    f.getMontoAnticipo(), f.getMetodoPago(), f.getTelefonoYape(), f.getCodigoOperacion(), f.getTelefonoDevolucion());
+                    f.getMontoAnticipo(), f.getMetodoPago(), f.getTelefonoDevolucion());
             if (f.getMetodoPago() != null && f.getMetodoPago().esEnLinea()) {
                 var pago = reservas.buscarPagoEnLineaPendiente(authentication.getName(), reserva.id());
                 if (pago.isPresent()) return "redirect:/pagos/" + pago.get().id() + "/pagar";
             }
-            flash.addFlashAttribute("ok", "Solicitud registrada. Si pagó con Yape, el trabajador debe validar la operación; si eligió efectivo, acérquese a la sucursal dentro de las próximas 24 horas.");
+            flash.addFlashAttribute("ok", "Solicitud registrada. Acérquese a la sucursal con el anticipo en efectivo dentro de las próximas 24 horas.");
             return "redirect:/mis-reservas";
         } catch (IllegalArgumentException ex) {
             flash.addFlashAttribute("error", ex.getMessage());
@@ -159,7 +151,7 @@ public class ReservaController {
             @ModelAttribute ReservaForm f, Authentication authentication, RedirectAttributes flash) {
         try {
             reservas.reintentarAnticipo(authentication.getName(), id, f.getMontoAnticipo(), f.getMetodoPago(),
-                    f.getTelefonoYape(), f.getCodigoOperacion(), f.getTelefonoDevolucion());
+                    f.getTelefonoDevolucion());
             if (f.getMetodoPago() != null && f.getMetodoPago().esEnLinea()) {
                 var pago = reservas.buscarPagoEnLineaPendiente(authentication.getName(), id);
                 if (pago.isPresent()) return "redirect:/pagos/" + pago.get().id() + "/pagar";
@@ -186,7 +178,7 @@ public class ReservaController {
             Authentication authentication, RedirectAttributes flash) {
         try {
             reservas.cancelarReserva(id, authentication.getName(), null);
-            flash.addFlashAttribute("ok", "Reserva cancelada. Los pagos con tarjeta o PayPal se devuelven automáticamente; los de Yape o efectivo los devuelve la sucursal.");
+            flash.addFlashAttribute("ok", "Reserva cancelada. Los pagos con PayPal se devuelven automáticamente; los pagos en efectivo los devuelve la sucursal.");
         }
         catch (IllegalArgumentException ex) { flash.addFlashAttribute("error", ex.getMessage()); }
         return "redirect:/mis-reservas";

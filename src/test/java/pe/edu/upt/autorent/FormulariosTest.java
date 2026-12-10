@@ -80,7 +80,7 @@ class FormulariosTest {
         assertEquals("fechaInicio", atributo(html, "fechaFin", "data-despues-de"));
         assertEquals("1", atributo(html, "fechaFin", "data-dias-min"));
         assertEquals("30", atributo(html, "fechaFin", "data-dias-max"));
-        assertEquals("[A-Za-z0-9\\-]{4,40}", atributo(html, "codigoOperacion", "pattern"));
+        assertEquals("9[0-9]{8}", atributo(html, "telefonoDevolucion", "pattern"));
         assertTrue(html.contains("/js/validaciones.js"));
     }
 

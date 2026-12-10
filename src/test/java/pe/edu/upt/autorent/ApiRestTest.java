@@ -75,7 +75,7 @@ class ApiRestTest {
                 .andExpect(jsonPath("$.anticipoMinimo").value(30.00))
                 .andExpect(jsonPath("$.disponible").value(true));
         reservas.crearReservaPresencial(cliente().id(), a.id(), d.plusDays(1), d.plusDays(2), new BigDecimal("50.00"),
-                MetodoPago.EFECTIVO, null, null, "999111222", "trabajador");
+                MetodoPago.EFECTIVO, "999111222", "trabajador");
         mvc.perform(get("/api/autos/" + a.id() + "/cotizacion").param("desde", d.toString()).param("hasta", d.plusDays(3).toString()))
                 .andExpect(jsonPath("$.disponible").value(false));
         mvc.perform(get("/api/autos/" + a.id() + "/disponibilidad"))
@@ -99,7 +99,7 @@ class ApiRestTest {
     @Test void laApiInternaExigeLaClaveDeServicioYRespetaAlDueño() throws Exception {
         Usuario c = cliente(), otro = cliente();
         Reserva r = reservas.crearReservaPresencial(c.id(), auto().id(), LocalDate.now().plusDays(3), LocalDate.now().plusDays(5),
-                new BigDecimal("50.00"), MetodoPago.EFECTIVO, null, null, "999111222", "trabajador");
+                new BigDecimal("50.00"), MetodoPago.EFECTIVO, "999111222", "trabajador");
         String ruta = "/api/interno/clientes/" + c.username() + "/reservas";
         mvc.perform(get(ruta)).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error").exists());
         mvc.perform(get(ruta).header(CLAVE, "incorrecta")).andExpect(status().isUnauthorized());

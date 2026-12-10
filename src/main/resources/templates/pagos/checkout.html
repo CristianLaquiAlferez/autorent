@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Cliente: pantalla de pago en línea (PayPal Sandbox). Tarjeta y Yape solo si se habilitan en autorent.pagos.metodos. -->
+<!-- Cliente: pantalla de pago en línea con PayPal Sandbox (cuenta PayPal o tarjeta dentro de PayPal). -->
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
 <meta charset="UTF-8">
@@ -29,34 +29,10 @@
         <p class="muted">Este pago se anula automáticamente si no se completa en 30 minutos. Puede retomarlo desde "Mis reservas".</p>
     </section>
 
-    <div class="alert danger" th:if="${!checkout.payPalDisponible and !checkout.conTarjeta and !checkout.conYape}">
+    <div class="alert danger" th:if="${!checkout.payPalDisponible}">
         El pago en línea no está disponible en este momento. Puede pagar en efectivo en la sucursal.
     </div>
     <div class="pago-opciones">
-        <section class="pago-opcion" th:if="${checkout.conYape}">
-            <h2>Yape</h2>
-            <p class="muted" th:text="${checkout.nombrePasarelaYape}">Pasarela de prueba</p>
-            <p class="muted"><small>En su app de Yape abra el menú, elija <strong>Código de aprobación</strong> y escriba aquí los 6 dígitos
-                (el código cambia cada pocos minutos). No necesita enviar captura ni esperar a la sucursal: el pago se confirma al instante.</small></p>
-            <form th:action="@{/pagos/{id}/yape(id=${p.id})}" method="post" class="form-grid" autocomplete="off">
-                <label>Celular de Yape *<input name="celular" type="tel" inputmode="numeric" maxlength="9" minlength="9" pattern="9[0-9]{8}"
-                       data-telefono-peru="movil" placeholder="999999999" title="9 dígitos, empieza con 9 (sin +51)" required></label>
-                <label>Código de aprobación *<input name="codigoAprobacion" inputmode="numeric" maxlength="6" minlength="6" pattern="[0-9]{6}"
-                       placeholder="123456" title="6 dígitos que aparecen en su app de Yape" required></label>
-                <div class="full actions">
-                    <button class="btn primary" type="submit" th:text="|Yapear S/ ${#numbers.formatDecimal(p.monto,1,2)}|">Yapear</button>
-                </div>
-            </form>
-            <details class="tarjetas-prueba">
-                <summary>Códigos de prueba</summary>
-                <table>
-                    <tr><td>Cualquier código de 6 dígitos</td><td>Aprobado</td></tr>
-                    <tr><td>000000</td><td>Código incorrecto o vencido</td></tr>
-                    <tr><td>111111</td><td>Saldo insuficiente en Yape</td></tr>
-                </table>
-            </details>
-        </section>
-
         <section class="pago-opcion" th:if="${checkout.payPalDisponible}">
             <h2>PayPal</h2>
             <p class="muted">Pague con su cuenta PayPal o con tarjeta de débito/crédito dentro de PayPal.
@@ -66,33 +42,6 @@
             <div class="alert danger" id="paypal-error" hidden></div>
         </section>
 
-        <section class="pago-opcion" th:if="${checkout.conTarjeta}">
-            <h2>Tarjeta Visa / Mastercard</h2>
-            <p class="muted" th:text="${checkout.nombrePasarelaTarjeta}">Pasarela de prueba</p>
-            <form th:action="@{/pagos/{id}/tarjeta(id=${p.id})}" method="post" class="form-grid" autocomplete="off">
-                <label class="full">Número de tarjeta *<input name="numero" inputmode="numeric" data-agrupar="4" autocomplete="cc-number"
-                       maxlength="23" pattern="[0-9 ]{13,23}" title="Solo números (13 a 19 dígitos)" placeholder="4111 1111 1111 1111" required></label>
-                <label class="full">Nombre del titular *<input name="titular" autocomplete="cc-name" minlength="3" maxlength="60" placeholder="Como figura en la tarjeta" pattern="[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+([ '\-][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*" title="Solo letras, como figura en la tarjeta" required></label>
-                <label>Vencimiento (MM/AA) *<input name="vencimiento" inputmode="numeric" data-formato="mmaa" autocomplete="cc-exp" maxlength="5" placeholder="12/28" pattern="(0[1-9]|1[0-2])/[0-9]{2}" required></label>
-                <label>CVV *<input name="cvv" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="3" minlength="3" pattern="[0-9]{3}" required></label>
-                <div class="full actions">
-                    <button class="btn primary" type="submit" th:text="|Pagar S/ ${#numbers.formatDecimal(p.monto,1,2)}|">Pagar</button>
-                    <a class="btn outline" th:href="@{/mis-reservas}">Volver</a>
-                </div>
-            </form>
-            <details class="tarjetas-prueba">
-                <summary>Tarjetas de prueba</summary>
-                <p class="muted">Use cualquier titular, un vencimiento futuro y un CVV de 3 dígitos (000 simula CVV incorrecto).</p>
-                <table>
-                    <tr><td>4111 1111 1111 1111</td><td>Visa</td><td>Aprobada</td></tr>
-                    <tr><td>5555 5555 5555 4444</td><td>Mastercard</td><td>Aprobada</td></tr>
-                    <tr><td>4000 0000 0000 0002</td><td>Visa</td><td>Rechazada por el banco</td></tr>
-                    <tr><td>4000 0000 0000 9995</td><td>Visa</td><td>Fondos insuficientes</td></tr>
-                    <tr><td>5105 1051 0510 5100</td><td>Mastercard</td><td>Tarjeta bloqueada</td></tr>
-                </table>
-            </details>
-            <p class="muted"><small>AutoRent no guarda el número de su tarjeta: solo la marca y los últimos 4 dígitos.</small></p>
-        </section>
     </div>
 </main>
 

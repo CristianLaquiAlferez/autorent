@@ -27,7 +27,7 @@ import pe.edu.upt.autorent.repositorio.PayPalPort;
  *
  * Las credenciales (Client ID y Secret) se crean gratis en developer.paypal.com y se configuran con
  * variables de entorno; nunca se escriben en el código. Si no hay credenciales, configurado() devuelve
- * false y la web solo ofrece la pasarela de tarjeta de prueba.
+ * false y el cliente solo puede pagar en efectivo en la sucursal.
  *
  * PayPal no cobra en soles a comercios peruanos, por eso el monto se convierte a dólares con el tipo
  * de cambio configurado. Al cobrar se comprueba que PayPal haya cobrado exactamente ese monto.

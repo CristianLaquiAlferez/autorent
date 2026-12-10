@@ -33,7 +33,7 @@ public interface ConsultaReservaUseCase {
     }
 
     /**
-     * @param totalPorMetodo       dinero CONFIRMADO por método (lo que debe haber en caja, Yape, pasarela...)
+     * @param totalPorMetodo       dinero CONFIRMADO por método (lo que debe haber en caja y en PayPal)
      * @param devolucionesPeriodo  devoluciones registradas en el mismo periodo
      */
     record ReporteCaja(List<Pago> pagos, Map<Long, Reserva> reservas, Map<MetodoPago, BigDecimal> totalPorMetodo,

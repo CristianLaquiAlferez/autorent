@@ -26,7 +26,7 @@ public class ErrorOperacionControllerAdvice {
     }
 
     /**
-     * Dos operaciones chocaron en la base de datos (por ejemplo, el mismo código Yape enviado dos veces a la vez):
+     * Dos operaciones chocaron en la base de datos (por ejemplo, el mismo pago enviado dos veces a la vez):
      * la restricción UNIQUE de MySQL lo impide y aquí se muestra un mensaje claro en vez de un error técnico.
      */
     @ExceptionHandler(DataIntegrityViolationException.class)

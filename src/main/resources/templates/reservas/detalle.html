@@ -70,7 +70,7 @@
     <tr th:each="p : ${d.pagos}">
       <td th:text="${p.id}">1</td>
       <td th:text="${p.tipo}">ANTICIPO</td>
-      <td><span th:text="${p.metodo.etiqueta}">Yape</span>
+      <td><span th:text="${p.metodo.etiqueta}">Efectivo</span>
         <small class="bloque muted" th:if="${p.detalle != null}" th:text="${p.detalle}">VISA</small>
         <small class="bloque muted" th:if="${p.telefonoOrigen != null}" th:text="|Tel. ${p.telefonoOrigen}|">tel</small></td>
       <td th:text="|S/ ${#numbers.formatDecimal(p.monto,1,2)}|">0</td>
@@ -118,7 +118,7 @@
       <td th:text="${v.id}">1</td>
       <td th:text="${v.pagoId == null ? '-' : 'N.° ' + v.pagoId}">1</td>
       <td th:text="|S/ ${#numbers.formatDecimal(v.monto,1,2)}|">0</td>
-      <td th:text="|${v.metodo.etiqueta} · ${v.telefonoDestino}|">Yape</td>
+      <td th:text="|${v.metodo.etiqueta} · ${v.telefonoDestino}|">Efectivo</td>
       <td><span class="status" th:classappend="${v.estado.name() == 'COMPLETADA'} ? 'green' : 'orange'" th:text="${v.estado}">PENDIENTE</span></td>
       <td th:text="${#temporals.format(v.registradoEn,'dd/MM/yyyy HH:mm')}">fecha</td>
       <td><span th:text="${v.completadoEn == null ? '-' : #temporals.format(v.completadoEn,'dd/MM/yyyy HH:mm')}">fecha</span>

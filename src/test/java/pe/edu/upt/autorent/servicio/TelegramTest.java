@@ -144,7 +144,7 @@ class TelegramTest {
         Usuario sinTelegram = cliente();
         LocalDate hoy = LocalDate.now(reloj);
         Reserva r = reservas.crearReservaPresencial(u.id(), a.id(), hoy.plusDays(5), hoy.plusDays(7),
-                new BigDecimal("100.00"), MetodoPago.EFECTIVO, null, null, "999111333", "trabajador");
+                new BigDecimal("100.00"), MetodoPago.EFECTIVO, "999111333", "trabajador");
         List<String> recibidos = bot.a(chat);
         assertTrue(recibidos.stream().anyMatch(m -> m.contains("Reserva N.° " + r.id()) && m.contains("Reserva registrada: Nissan Versa")),
                 recibidos.toString());
@@ -155,7 +155,7 @@ class TelegramTest {
         // Otro cliente sin Telegram: su reserva no genera mensajes.
         int total = bot.enviados.size();
         reservas.crearReservaPresencial(sinTelegram.id(), a.id(), hoy.plusDays(20), hoy.plusDays(21),
-                new BigDecimal("50.00"), MetodoPago.EFECTIVO, null, null, "999111444", "trabajador");
+                new BigDecimal("50.00"), MetodoPago.EFECTIVO, "999111444", "trabajador");
         assertEquals(total, bot.enviados.size());
         assertTrue(total > antes);
     }
@@ -166,7 +166,7 @@ class TelegramTest {
         long chat = vincular(u);
         LocalDate manana = LocalDate.now(reloj).plusDays(1);
         reservas.crearReservaPresencial(u.id(), a.id(), manana, manana.plusDays(2),
-                new BigDecimal("120.00"), MetodoPago.EFECTIVO, null, null, "999111555", "trabajador");
+                new BigDecimal("120.00"), MetodoPago.EFECTIVO, "999111555", "trabajador");
         assertTrue(telegram.enviarRecordatorios() >= 1);
         assertTrue(bot.a(chat).stream().anyMatch(m -> m.contains("mañana") && m.contains("recoges el Nissan Versa")));
         long antes = bot.a(chat).size();
@@ -180,7 +180,7 @@ class TelegramTest {
         long chat = vincular(u);
         LocalDate hoy = LocalDate.now(reloj);
         reservas.crearReservaPresencial(u.id(), a.id(), hoy.plusDays(30), hoy.plusDays(31),
-                new BigDecimal("100.00"), MetodoPago.EFECTIVO, null, null, "999111666", "trabajador");
+                new BigDecimal("100.00"), MetodoPago.EFECTIVO, "999111666", "trabajador");
         telegram.procesarMensaje(chat, "/reservas");
         assertTrue(bot.a(chat).get(bot.a(chat).size() - 1).startsWith("Tus reservas activas:"));
         telegram.procesarMensaje(chat, "/desvincular");

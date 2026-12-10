@@ -45,16 +45,6 @@
 </option>
 </select>
 </label>
-            <div class="notice full" th:if="${#lists.contains(metodos, T(pe.edu.upt.autorent.modelo.MetodoPago).YAPE)}">
-<strong>Yape receptor:</strong>
-<span th:text="${titularYape}">AutoRent</span> · <strong th:text="${yapeNegocio}">999000000</strong>
-<span th:if="${yapeNegocio == '999000000'}"> · Número de prueba; no realizar pagos.</span>
-<br>Con Yape, la reserva queda pendiente hasta que confirme el pago tras verlo en el Yape de la empresa (no en el celular del cliente).
-</div>
-            <label th:if="${#lists.contains(metodos, T(pe.edu.upt.autorent.modelo.MetodoPago).YAPE)}">Número Yape<input th:field="*{telefonoYape}" type="tel" inputmode="numeric" maxlength="9" minlength="9" pattern="9[0-9]{8}" data-telefono-peru="movil" title="Ingrese 9 dígitos y comience con 9 (sin +51)">
-</label>
-            <label th:if="${#lists.contains(metodos, T(pe.edu.upt.autorent.modelo.MetodoPago).YAPE)}">Código de operación<input th:field="*{codigoOperacion}" maxlength="40" pattern="[A-Za-z0-9\-]{4,40}" minlength="4" title="De 4 a 40 letras, números o guiones">
-</label>
             <label class="full">Número para devolución (pago en efectivo)<input th:field="*{telefonoDevolucion}" type="tel" inputmode="numeric" maxlength="9" minlength="9" pattern="9[0-9]{8}" data-telefono-peru="movil" title="Ingrese 9 dígitos y comience con 9 (sin +51)">
 </label>
             <div class="notice full" id="calculoPresencial">Anticipo mínimo: 20% del total. Elija vehículo y fechas para calcularlo.</div>

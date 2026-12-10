@@ -51,16 +51,6 @@
 <strong>Pago en línea:</strong> al enviar la solicitud pasará a la pantalla de pago de PayPal (puede pagar con su cuenta PayPal o con tarjeta dentro de PayPal).
 La reserva se confirma en cuanto el pago sea aprobado y recibirá su boleta electrónica. Si no paga en 30 minutos, el pago se anula.
 </div>
-            <div class="notice full solo-yape" th:if="${#lists.contains(metodos, T(pe.edu.upt.autorent.modelo.MetodoPago).YAPE)}">
-<strong>Yape receptor:</strong>
-<span th:text="${titularYape}">AutoRent</span> · <strong th:text="${yapeNegocio}">999000000</strong>
-<span th:if="${yapeNegocio == '999000000'}"> · Número de prueba; no realizar pagos.</span>
-</div>
-            <label class="solo-yape" th:if="${#lists.contains(metodos, T(pe.edu.upt.autorent.modelo.MetodoPago).YAPE)}">Número de Yape<input th:field="*{telefonoYape}" placeholder="999999999" type="tel" inputmode="numeric" maxlength="9" minlength="9" pattern="9[0-9]{8}" data-telefono-peru="movil" title="Ingrese 9 dígitos y comience con 9 (sin +51)">
-<small>Obligatorio si selecciona Yape.</small>
-</label>
-            <label class="solo-yape" th:if="${#lists.contains(metodos, T(pe.edu.upt.autorent.modelo.MetodoPago).YAPE)}">Código de operación<input th:field="*{codigoOperacion}" maxlength="40" pattern="[A-Za-z0-9\-]{4,40}" minlength="4" title="De 4 a 40 letras, números o guiones" placeholder="Ej. 123456">
-</label>
             <label class="full solo-efectivo">Número para devolución en caso de pago en efectivo<input th:field="*{telefonoDevolucion}" placeholder="999999999" type="tel" inputmode="numeric" maxlength="9" minlength="9" pattern="9[0-9]{8}" data-telefono-peru="movil" title="Ingrese 9 dígitos y comience con 9 (sin +51)">
 </label>
             
@@ -110,8 +100,7 @@ La reserva se confirma en cuanto el pago sea aprobado y recibirá su boleta elec
  const metodo=document.getElementById('metodoPago');
  function mostrarCampos(){
    const m=metodo?metodo.value:'';
-   const enLinea=(m==='TARJETA'||m==='PAYPAL'||m==='YAPE_EN_LINEA');
-   document.querySelectorAll('.solo-yape').forEach(e=>e.hidden=(m!=='YAPE'));
+   const enLinea=(m==='PAYPAL');
    document.querySelectorAll('.solo-efectivo').forEach(e=>e.hidden=(m!=='EFECTIVO'));
    document.querySelectorAll('.solo-en-linea').forEach(e=>e.hidden=!enLinea);
  }

@@ -70,6 +70,8 @@ public class TelegramService implements TelegramUseCase {
     @EventListener(ApplicationReadyEvent.class)
     public void registrarWebhook() {
         if (!activo()) return;
+        // Se consulta el nombre del bot al arrancar: queda guardado y la página Conexiones responde al instante.
+        bot.nombreBot();
         if (urlPublica.isEmpty()) {
             log.info("Telegram: sin dirección pública (autorent.url-publica); se envían avisos, pero el bot no recibe mensajes.");
             return;

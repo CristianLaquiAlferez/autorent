@@ -23,7 +23,7 @@ import java.util.function.Function;
 
 /**
  * Reservas de demostración para la presentación: una en cada estado del proceso
- * (finalizada, en curso, confirmada con saldo, Yape por validar y cancelada con devolución pendiente).
+ * (finalizada, en curso, confirmada con saldo, efectivo por pagar y cancelada con devolución pendiente).
  * Se crean una sola vez, usando los mismos casos de uso que la web, así que tienen pagos, boletas e historial reales.
  * Se activa con autorent.demo.reservas=true (variable DATOS_DEMO); las pruebas no la activan.
  */
@@ -50,7 +50,7 @@ public class DatosDemostracion {
             // 1) FINALIZADA: pagada completa, entregada y devuelta hoy.
             intentar("finalizada", autos, a -> {
                 Reserva r = reservas.crearReservaPresencial(ana.id(), a.id(), hoy, hoy.plusDays(2),
-                        total(a, 2), MetodoPago.EFECTIVO, null, null, ana.telefono(), TRABAJADOR);
+                        total(a, 2), MetodoPago.EFECTIVO, ana.telefono(), TRABAJADOR);
                 reservas.entregarVehiculo(r.id(), TRABAJADOR, "Tanque lleno, 45 200 km, sin daños.");
                 reservas.recibirVehiculo(r.id(), TRABAJADOR, "Devuelto antes de la fecha, en buen estado.", BigDecimal.ZERO, null);
                 return r;
@@ -58,22 +58,22 @@ public class DatosDemostracion {
             // 2) EN CURSO: pagada completa y entregada.
             intentar("en curso", autos, a -> {
                 Reserva r = reservas.crearReservaPresencial(ana.id(), a.id(), hoy, hoy.plusDays(3),
-                        total(a, 3), MetodoPago.EFECTIVO, null, null, ana.telefono(), TRABAJADOR);
+                        total(a, 3), MetodoPago.EFECTIVO, ana.telefono(), TRABAJADOR);
                 reservas.entregarVehiculo(r.id(), TRABAJADOR, "Entrega en counter, tanque lleno.");
                 return r;
             });
             // 3) CONFIRMADA con saldo: anticipo del 30 % en efectivo; el saldo se cobra al entregar.
             intentar("confirmada con saldo", autos, a -> reservas.crearReservaPresencial(ana.id(), a.id(),
                     hoy.plusDays(10), hoy.plusDays(13), porcentaje(total(a, 3), 30), MetodoPago.EFECTIVO,
-                    null, null, ana.telefono(), TRABAJADOR));
+                    ana.telefono(), TRABAJADOR));
             // 4) PENDIENTE: el cliente reservó en la web y pagará el anticipo en efectivo en la sucursal.
             intentar("efectivo por pagar", autos, a -> reservas.crearReservaOnline(jorge.username(), a.id(),
                     hoy.plusDays(15), hoy.plusDays(17), porcentaje(total(a, 2), 20), MetodoPago.EFECTIVO,
-                    null, null, jorge.telefono()));
+                    jorge.telefono()));
             // 5) CANCELADA: el personal la anula con motivo; queda una devolución pendiente de completar.
             intentar("cancelada", autos, a -> {
                 Reserva r = reservas.crearReservaPresencial(jorge.id(), a.id(), hoy.plusDays(20), hoy.plusDays(22),
-                        porcentaje(total(a, 2), 50), MetodoPago.EFECTIVO, null, null, jorge.telefono(), TRABAJADOR);
+                        porcentaje(total(a, 2), 50), MetodoPago.EFECTIVO, jorge.telefono(), TRABAJADOR);
                 reservas.cancelarReserva(r.id(), TRABAJADOR, "El cliente cambió la fecha de su viaje.");
                 return r;
             });

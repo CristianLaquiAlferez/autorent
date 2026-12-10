@@ -25,6 +25,6 @@ public interface PagoRepositoryPort {
     List<Pago> findAll();
     /** Pagos que siguen pendientes desde antes de la fecha indicada (para liberar pagos abandonados). */
     List<Pago> findPendientesRegistradosAntesDe(LocalDateTime limite);
-    /** Indica si ya se registró ese código de operación (Yape o pasarela). */
+    /** Indica si ya se registró ese código de operación (PayPal). */
     boolean existsCodigoOperacion(String codigoOperacion);
 }

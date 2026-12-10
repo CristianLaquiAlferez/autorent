@@ -32,7 +32,9 @@ class ConexionesTest {
         assertEquals(8, lista.size());
         Map<String, EstadoConexion.Estado> e = lista.stream().collect(Collectors.toMap(EstadoConexion::servicio, EstadoConexion::estado));
         assertEquals(EstadoConexion.Estado.CONECTADO, e.get("Base de datos MySQL"));
-        for (String s : List.of("PayPal Sandbox", "Nubefact (SUNAT)", "Telegram", "Google", "reCAPTCHA", "Brevo"))
+        // En las pruebas PayPal es el simulado (PayPalDePrueba): responde como conectado.
+        assertEquals(EstadoConexion.Estado.CONECTADO, e.get("PayPal Sandbox"));
+        for (String s : List.of("Nubefact (SUNAT)", "Telegram", "Google", "reCAPTCHA", "Brevo"))
             assertEquals(EstadoConexion.Estado.SIN_CONFIGURAR, e.get(s), s);
         // En las pruebas el microservicio del asistente no está levantado: se informa como error, sin romper la página.
         assertEquals(EstadoConexion.Estado.ERROR, e.get("Gemini (asistente IA)"));

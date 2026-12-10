@@ -1,5 +1,5 @@
 package pe.edu.upt.autorent.modelo;
-/** Validaciones de teléfonos peruanos y números de Yape, en un solo lugar para todo el sistema. */
+/** Validaciones de teléfonos peruanos (celular para devoluciones), en un solo lugar para todo el sistema. */
 
 public final class TelefonoPeru {
     private TelefonoPeru() { }
@@ -9,7 +9,7 @@ public final class TelefonoPeru {
         return ValidacionDatos.telefonoValido(telefono);
     }
 
-    /** Celular o número Yape: 9 dígitos, empieza con 9 y se escribe sin +51. */
+    /** Celular: 9 dígitos, empieza con 9 y se escribe sin +51. */
     public static boolean esMovilValido(String telefono) {
         return telefono != null && telefono.trim().matches("9[0-9]{8}");
     }

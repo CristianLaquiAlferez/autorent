@@ -33,10 +33,10 @@ class HallazgosTrabajadorTest {
     void unaReservaPresencialSinClienteOSinVehiculoDaUnMensajeClaro() {
         LocalDate d = LocalDate.now().plusDays(5);
         IllegalArgumentException sinCliente = assertThrows(IllegalArgumentException.class, () -> reservas.crearReservaPresencial(
-                null, 1L, d, d.plusDays(1), new BigDecimal("50"), MetodoPago.EFECTIVO, null, null, "987654321", "trabajador"));
+                null, 1L, d, d.plusDays(1), new BigDecimal("50"), MetodoPago.EFECTIVO, "987654321", "trabajador"));
         assertEquals("Seleccione un cliente registrado.", sinCliente.getMessage());
         IllegalArgumentException sinAuto = assertThrows(IllegalArgumentException.class, () -> reservas.crearReservaPresencial(
-                3L, null, d, d.plusDays(1), new BigDecimal("50"), MetodoPago.EFECTIVO, null, null, "987654321", "trabajador"));
+                3L, null, d, d.plusDays(1), new BigDecimal("50"), MetodoPago.EFECTIVO, "987654321", "trabajador"));
         assertEquals("Seleccione un vehículo.", sinAuto.getMessage());
     }
 
@@ -48,41 +48,34 @@ class HallazgosTrabajadorTest {
         pe.edu.upt.autorent.modelo.Reserva creada = null;
         for (var auto : autos.listarDisponibles()) {
             try {
-                // Pagado con Yape y sin número de devolución: así se comprueba que el cargo final no lo exige.
                 creada = reservas.crearReservaPresencial(clienteId, auto.id(), hoy, hoy.plusDays(1), auto.tarifaDiaria(),
-                        MetodoPago.YAPE, "987654321", "ACTA-" + auto.id(), null, "trabajador");
+                        MetodoPago.EFECTIVO, "987654321", "trabajador");
                 break;
             } catch (IllegalArgumentException ocupado) { /* probar con el siguiente */ }
         }
         assertNotNull(creada);
         var r = creada;
-        // Si el Yape del mostrador quedó por validar, se valida; si ya quedó confirmado, no hay nada que hacer.
-        reservas.listarPagosDeCliente("cliente").stream()
-                .filter(p -> p.reservaId().equals(r.id()) && p.estado() == pe.edu.upt.autorent.modelo.EstadoPago.PENDIENTE)
-                .findFirst().ifPresent(p -> reservas.confirmarPago(p.id(), "trabajador"));
         IllegalArgumentException sinActa = assertThrows(IllegalArgumentException.class, () -> reservas.entregarVehiculo(r.id(), "trabajador", " "));
         assertTrue(sinActa.getMessage().startsWith("Registre el estado del auto al entregarlo"));
         reservas.entregarVehiculo(r.id(), "trabajador", "45 200 km, tanque lleno, sin golpes");
         assertThrows(IllegalArgumentException.class, () -> reservas.recibirVehiculo(r.id(), "trabajador", "", null, null));
         reservas.recibirVehiculo(r.id(), "trabajador", "45 400 km, rayón en la puerta", new BigDecimal("80.00"), "Rayón en la puerta");
         // El cargo se cobra en efectivo sin pedir número de devolución: el alquiler ya terminó.
-        var cargo = reservas.registrarPagoSaldo(r.id(), new BigDecimal("80.00"), MetodoPago.EFECTIVO, null, null, null, "trabajador");
+        var cargo = reservas.registrarPagoSaldo(r.id(), new BigDecimal("80.00"), MetodoPago.EFECTIVO, null, "trabajador");
         assertEquals(pe.edu.upt.autorent.modelo.EstadoPago.CONFIRMADO, cargo.estado());
     }
 
     @Test
-    void elYapeEnSucursalQuedaPendienteHastaVerificarlo() {
+    void enLaSucursalSoloSeCobraEfectivoYQuedaConfirmadoAlMomento() {
         LocalDate inicio = LocalDate.now().plusDays(40);
         Long clienteId = usuarios.buscarPorUsername("cliente").orElseThrow().id();
         var auto = autos.listarDisponibles().get(0);
+        assertThrows(IllegalArgumentException.class, () -> reservas.crearReservaPresencial(clienteId, auto.id(), inicio,
+                inicio.plusDays(1), auto.tarifaDiaria(), MetodoPago.PAYPAL, "987654321", "trabajador"),
+                "PayPal lo paga el cliente desde la web, no se registra en el mostrador");
         var r = reservas.crearReservaPresencial(clienteId, auto.id(), inicio, inicio.plusDays(1), auto.tarifaDiaria(),
-                MetodoPago.YAPE, "987654321", "YAPE-SUC-01", null, "trabajador");
-        assertEquals(pe.edu.upt.autorent.modelo.EstadoReserva.PENDIENTE_VALIDACION, r.estado());
-        var yape = reservas.listarPagosDeCliente("cliente").stream()
-                .filter(p -> p.reservaId().equals(r.id())).findFirst().orElseThrow();
-        assertEquals(pe.edu.upt.autorent.modelo.EstadoPago.PENDIENTE, yape.estado());
-        reservas.confirmarPago(yape.id(), "trabajador");
-        assertEquals(pe.edu.upt.autorent.modelo.EstadoReserva.CONFIRMADA, reservas.obtenerReserva(r.id()).estado());
+                MetodoPago.EFECTIVO, "987654321", "trabajador");
+        assertEquals(pe.edu.upt.autorent.modelo.EstadoReserva.CONFIRMADA, r.estado());
     }
 
     @Test

@@ -39,15 +39,9 @@ public class OperacionController {
     private final UsuarioUseCase usuarios;
     private final ConsultaReservaUseCase consultas;
     private final Clock reloj;
-    // Datos de la cuenta Yape de la empresa, leídos de application.properties.
-    @Value("${autorent.yape.numero:999000000}") private String yapeNegocio;
-    @Value("${autorent.yape.titular:AutoRent}") private String titularYape;
-    private final pe.edu.upt.autorent.servicio.MetodosPagoHabilitados metodosHabilitados;
 
     public OperacionController(ReservaUseCase reservas, AutoUseCase autos, UsuarioUseCase usuarios,
-                               ConsultaReservaUseCase consultas, Clock reloj,
-                               pe.edu.upt.autorent.servicio.MetodosPagoHabilitados metodosHabilitados) {
-        this.metodosHabilitados = metodosHabilitados;
+                               ConsultaReservaUseCase consultas, Clock reloj) {
         this.reservas = reservas; this.autos = autos; this.usuarios = usuarios; this.consultas = consultas; this.reloj = reloj;
     }
 
@@ -86,7 +80,7 @@ public class OperacionController {
         model.addAttribute("hasta", fHasta);
         model.addAttribute("metodo", metodo);
         model.addAttribute("estado", estado);
-        model.addAttribute("metodos", MetodoPago.values());
+        model.addAttribute("metodos", MetodoPago.vigentes());
         model.addAttribute("estados", EstadoPago.values());
         return "operaciones/caja";
     }
@@ -101,7 +95,7 @@ public class OperacionController {
         model.addAttribute("saldos", reservas.calcularSaldos(listaReservas, listaPagos));
         model.addAttribute("cancelables", reservas.reservasAnulablesPorPersonal(listaReservas));
         model.addAttribute("fechaHoy", LocalDate.now(reloj));
-        model.addAttribute("metodosMostrador", metodosHabilitados.paraMostrador());
+        model.addAttribute("metodosMostrador", MetodoPago.paraMostrador());
         return "operaciones/reservas";
     }
 
@@ -114,9 +108,7 @@ public class OperacionController {
         model.addAttribute("fechaMaxima", hoy.plusDays(pe.edu.upt.autorent.modelo.ReglasAlquiler.MAXIMO_DIAS_ANTICIPACION));
         model.addAttribute("clientes", usuarios.listarPorRol(Rol.CLIENTE).stream().filter(u -> u.activo()).toList());
         model.addAttribute("autos", autos.listarReservables());
-        model.addAttribute("metodos", metodosHabilitados.paraMostrador()); // en mostrador no hay pasarela
-        model.addAttribute("yapeNegocio", yapeNegocio);
-        model.addAttribute("titularYape", titularYape);
+        model.addAttribute("metodos", MetodoPago.paraMostrador()); // en mostrador no hay pasarela
         return "operaciones/reserva-presencial";
     }
 
@@ -185,11 +177,8 @@ public class OperacionController {
             Authentication auth, RedirectAttributes flash) {
         try {
             reservas.crearReservaPresencial(f.getClienteId(), f.getAutoId(), f.getFechaInicio(), f.getFechaFin(),
-                    f.getMontoAnticipo(), f.getMetodoPago(), f.getTelefonoYape(), f.getCodigoOperacion(),
-                    f.getTelefonoDevolucion(), auth.getName());
-            flash.addFlashAttribute("ok", f.getMetodoPago() == pe.edu.upt.autorent.modelo.MetodoPago.YAPE
-                    ? "Reserva registrada. Verifique el Yape en la cuenta de la empresa y confírmelo en la tabla de pagos."
-                    : "Reserva presencial creada y anticipo registrado como pagado.");
+                    f.getMontoAnticipo(), f.getMetodoPago(), f.getTelefonoDevolucion(), auth.getName());
+            flash.addFlashAttribute("ok", "Reserva presencial creada y anticipo en efectivo registrado como pagado.");
         } catch (IllegalArgumentException ex) {
             // Vuelve al formulario con los datos escritos, para no tener que llenarlo otra vez.
             flash.addFlashAttribute("error", ex.getMessage());
@@ -199,7 +188,7 @@ public class OperacionController {
         return "redirect:/operaciones/reservas";
     }
 
-    /** Confirma un pago pendiente (Yape verificado). */
+    /** Confirma un pago en efectivo pendiente (el cliente reservó en la web y pagó en la sucursal). */
     @PostMapping("/pagos/{id}/confirmar") public String confirmarPago(@PathVariable Long id,
             Authentication auth, RedirectAttributes flash) {
         try { reservas.confirmarPago(id, auth.getName()); flash.addFlashAttribute("ok", "Pago validado. La reserva quedó confirmada si alcanzó el anticipo mínimo."); }
@@ -227,11 +216,8 @@ public class OperacionController {
     @PostMapping("/reservas/{id}/pago-saldo") public String pagoSaldo(@PathVariable Long id,
             @ModelAttribute PagoForm form, Authentication auth, RedirectAttributes flash) {
         try {
-            reservas.registrarPagoSaldo(id, form.getMonto(), form.getMetodo(), form.getTelefonoYape(),
-                    form.getCodigoOperacion(), form.getTelefonoDevolucion(), auth.getName());
-            flash.addFlashAttribute("ok", form.getMetodo() == pe.edu.upt.autorent.modelo.MetodoPago.YAPE
-                    ? "Pago registrado. Valide el Yape en la cuenta de la empresa antes de entregar el vehículo."
-                    : "Pago registrado y confirmado.");
+            reservas.registrarPagoSaldo(id, form.getMonto(), form.getMetodo(), form.getTelefonoDevolucion(), auth.getName());
+            flash.addFlashAttribute("ok", "Pago en efectivo registrado y confirmado.");
         } catch (IllegalArgumentException ex) { flash.addFlashAttribute("error", ex.getMessage()); }
         return "redirect:/operaciones/reservas";
     }

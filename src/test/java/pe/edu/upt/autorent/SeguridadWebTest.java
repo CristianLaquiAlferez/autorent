@@ -50,7 +50,7 @@ class SeguridadWebTest {
         Auto a = autos.guardar(new Auto(null, "SG-" + SEC.incrementAndGet(), "Kia", "Picanto", 2024, "City", "Gris",
                 new BigDecimal("50.00"), "x", EstadoAuto.DISPONIBLE));
         return reservas.crearReservaPresencial(c.id(), a.id(), LocalDate.now().plusDays(3), LocalDate.now().plusDays(4),
-                new BigDecimal("50.00"), MetodoPago.EFECTIVO, null, null, "999111222", "trabajador");
+                new BigDecimal("50.00"), MetodoPago.EFECTIVO, "999111222", "trabajador");
     }
 
     @Test

@@ -28,7 +28,7 @@ public class DevolucionEntity {
     @Column(nullable = false) private LocalDateTime registradoEn;
     private LocalDateTime completadoEn;
     @Column(length = 60) private String completadoPor;
-    /** Evidencia de la devolución: código del Yape enviado o del reembolso en la pasarela. */
+    /** Evidencia de la devolución: código de la transferencia o del reembolso en PayPal. */
     @Column(length = 60) private String codigoOperacion;
 
     @PrePersist void prePersist() { if (registradoEn == null) registradoEn = LocalDateTime.now(); }

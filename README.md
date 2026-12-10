@@ -178,7 +178,7 @@ El chat utiliza el endpoint de Interactions de Gemini para mantener el contexto 
 | Avisos por Telegram | `TELEGRAM_BOT_TOKEN` | Mis datos → Vincular Telegram (enlace de un solo uso, 15 min) |
 | Ingreso con usuario **o** correo | — | Siempre activo |
 | Página **Conexiones** del administrador | — | Admin → Conexiones: Conectado / Sin configurar / Error |
-| Pagos nuevos solo en efectivo y PayPal | `PAGOS_METODOS` (opcional, por defecto `EFECTIVO,PAYPAL`) | Yape y la tarjeta simulada se retiraron; su historial se conserva |
+| Pagos solo en efectivo (sucursal) y PayPal (en línea, con cuenta o tarjeta) | — | Yape y la tarjeta simulada se eliminaron del código; `YAPE`, `TARJETA` y `YAPE_EN_LINEA` quedan en el enum solo para leer pagos antiguos |
 
 ### Bot de Telegram
 

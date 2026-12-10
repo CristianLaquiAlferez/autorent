@@ -11,7 +11,7 @@ import pe.edu.upt.autorent.modelo.ResultadoReembolso;
  * 3) el servidor la captura (cobra) y verifica el monto.
  */
 public interface PayPalPort {
-    /** true si hay credenciales de PayPal configuradas; si no, la web solo ofrece la pasarela de tarjeta. */
+    /** true si hay credenciales de PayPal configuradas; si no, el cliente paga en efectivo en la sucursal. */
     boolean configurado();
     /** Client ID público que necesita el botón de PayPal en el navegador. */
     String clientId();

@@ -65,8 +65,6 @@ public class ReservaService implements ReservaUseCase {
     private final long horasParaPagar;
     /** Minutos que puede quedar abierto un pago en línea antes de considerarlo abandonado. */
     private final long minutosPagoEnLinea;
-    /** Medios aceptados para pagos nuevos (por defecto: efectivo y PayPal). */
-    private final MetodosPagoHabilitados metodosHabilitados;
 
     public ReservaService(AutoRepositoryPort autos, UsuarioRepositoryPort usuarios,
                           ReservaRepositoryPort reservas, PagoRepositoryPort pagos,
@@ -74,14 +72,12 @@ public class ReservaService implements ReservaUseCase {
                           BitacoraReservas bitacora, Clock reloj,
                           PayPalPort payPal, MantenimientoRepositoryPort mantenimientos,
                           @Value("${autorent.reservas.horas-para-pagar:24}") long horasParaPagar,
-                          @Value("${autorent.pagos.minutos-pago-en-linea:30}") long minutosPagoEnLinea,
-                          MetodosPagoHabilitados metodosHabilitados) {
+                          @Value("${autorent.pagos.minutos-pago-en-linea:30}") long minutosPagoEnLinea) {
         this.autos = autos; this.usuarios = usuarios; this.reservas = reservas;
         this.pagos = pagos; this.devoluciones = devoluciones; this.eventos = eventos; this.bitacora = bitacora; this.reloj = reloj;
         this.payPalHabilitado = payPal != null && payPal.configurado();
         this.mantenimientos = mantenimientos;
         this.horasParaPagar = horasParaPagar; this.minutosPagoEnLinea = minutosPagoEnLinea;
-        this.metodosHabilitados = metodosHabilitados;
     }
 
     private LocalDate hoy() { return LocalDate.now(reloj); }
@@ -132,14 +128,11 @@ public class ReservaService implements ReservaUseCase {
 
     /**
      * Registra una reserva en línea y su anticipo.
-     * Yape: la reserva queda PENDIENTE_VALIDACION hasta que un trabajador verifique la operación.
      * Efectivo: la reserva queda PENDIENTE_PAGO hasta que el cliente pague en la sucursal (plazo de 24 horas).
-     * Tarjeta o PayPal: la reserva queda PENDIENTE_PAGO y el cliente pasa a la pantalla de pago en línea;
-     * la pasarela la confirma al instante.
+     * PayPal: la reserva queda PENDIENTE_PAGO y el cliente pasa a la pantalla de pago; PayPal la confirma al instante.
      */
     @Override public Reserva crearReservaOnline(String username, Long autoId, LocalDate inicio, LocalDate fin,
-                                                 BigDecimal anticipo, MetodoPago metodo, String telefonoYape,
-                                                 String codigoOperacion, String telefonoDevolucion) {
+                                                 BigDecimal anticipo, MetodoPago metodo, String telefonoDevolucion) {
         Usuario cliente = usuarios.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("No se encontró la cuenta del cliente."));
         // Candado sobre el cliente: si envía varias solicitudes a la vez, se atienden una por una
@@ -154,29 +147,29 @@ public class ReservaService implements ReservaUseCase {
         validarSinDeuda(cliente);
         // 1) Valida fechas, disponibilidad y anticipo mínimo; 2) valida los datos del pago.
         Reserva reserva = construirReserva(cliente, autoId, inicio, fin, anticipo, telefonoDevolucion);
-        validarDatosPago(metodo, telefonoYape, codigoOperacion, true, true);
+        validarDatosPago(metodo, true, true);
         if (metodo == MetodoPago.EFECTIVO && !telefonoValido(telefonoDevolucion))
             throw new IllegalArgumentException("Si reserva con efectivo, ingrese un número móvil válido para la devolución.");
-        EstadoReserva estado = metodo == MetodoPago.YAPE ? EstadoReserva.PENDIENTE_VALIDACION : EstadoReserva.PENDIENTE_PAGO;
+        // Efectivo: se paga en la sucursal. PayPal: se paga en la pantalla de pago. En ambos casos queda PENDIENTE_PAGO.
+        EstadoReserva estado = EstadoReserva.PENDIENTE_PAGO;
         reserva = reservas.save(reserva.conEstado(estado));
         bitacora.anotar(reserva.id(), AccionReserva.CREADA, null, estado, username, "Reserva web: " + descripcionReserva(reserva));
         // El anticipo se guarda como PENDIENTE: todavía nadie verificó el dinero.
         Pago anticipoPendiente = pagos.save(Pago.nuevo(reserva.id(), anticipo.setScale(2, RoundingMode.HALF_UP), metodo,
-                TipoPago.ANTICIPO, EstadoPago.PENDIENTE, origenDelPago(metodo, telefonoYape, telefonoDevolucion),
-                codigoDelPago(metodo, codigoOperacion), ahora(), username));
+                TipoPago.ANTICIPO, EstadoPago.PENDIENTE, origenDelPago(metodo, telefonoDevolucion),
+                null, ahora(), username));
         bitacora.anotar(reserva.id(), AccionReserva.PAGO_REGISTRADO, username, anticipoPendiente.resumen() + " (pendiente)");
         return reserva;
     }
 
     /**
      * Registra una reserva desde el mostrador (la hace un trabajador).
-     * Efectivo: el trabajador recibe el dinero en la mano, así que el anticipo queda CONFIRMADO y la reserva CONFIRMADA.
-     * Yape: queda PENDIENTE como cualquier Yape (web o saldo). Se confirma al verlo en el Yape de la empresa,
-     * no en la pantalla del cliente, porque existen capturas y apps de "Yape falso".
+     * En el mostrador solo se cobra en efectivo: el trabajador recibe el dinero en la mano, así que el anticipo
+     * queda CONFIRMADO y la reserva CONFIRMADA (y se emite la boleta).
      */
     @Override public Reserva crearReservaPresencial(Long clienteId, Long autoId, LocalDate inicio, LocalDate fin,
-                                                     BigDecimal anticipo, MetodoPago metodo, String telefonoYape,
-                                                     String codigoOperacion, String telefonoDevolucion, String trabajador) {
+                                                     BigDecimal anticipo, MetodoPago metodo, String telefonoDevolucion,
+                                                     String trabajador) {
         // Si el formulario llega sin cliente, se avisa con un mensaje claro (antes salía un error técnico de JPA).
         if (clienteId == null) throw new IllegalArgumentException("Seleccione un cliente registrado.");
         Usuario cliente = usuarios.findById(clienteId)
@@ -185,23 +178,16 @@ public class ReservaService implements ReservaUseCase {
         if (cliente.rol() != Rol.CLIENTE || !cliente.activo()) throw new IllegalArgumentException("La cuenta seleccionada no es un cliente activo.");
         validarSinDeuda(cliente);
         Reserva reserva = construirReserva(cliente, autoId, inicio, fin, anticipo, telefonoDevolucion);
-        validarDatosPago(metodo, telefonoYape, codigoOperacion, metodo == MetodoPago.EFECTIVO, false);
-        if (metodo == MetodoPago.EFECTIVO && !telefonoValido(telefonoDevolucion))
+        validarDatosPago(metodo, true, false);
+        if (!telefonoValido(telefonoDevolucion))
             throw new IllegalArgumentException("Registre un número móvil válido para la devolución de pagos en efectivo.");
-        boolean esYape = metodo == MetodoPago.YAPE;
-        EstadoReserva estadoInicial = esYape ? EstadoReserva.PENDIENTE_VALIDACION : EstadoReserva.CONFIRMADA;
+        EstadoReserva estadoInicial = EstadoReserva.CONFIRMADA;
         reserva = reservas.save(reserva.conEstado(estadoInicial));
         bitacora.anotar(reserva.id(), AccionReserva.CREADA, null, estadoInicial, trabajador,
                 "Reserva en mostrador: " + descripcionReserva(reserva));
         Pago anticipoRegistrado = Pago.nuevo(reserva.id(), anticipo.setScale(2, RoundingMode.HALF_UP), metodo,
-                TipoPago.ANTICIPO, EstadoPago.PENDIENTE, origenDelPago(metodo, telefonoYape, telefonoDevolucion),
-                codigoDelPago(metodo, codigoOperacion), ahora(), trabajador);
-        if (esYape) {
-            Pago pendiente = pagos.save(anticipoRegistrado);
-            bitacora.anotar(reserva.id(), AccionReserva.PAGO_REGISTRADO, trabajador,
-                    pendiente.resumen() + " registrado en mostrador; se confirma al verlo en el Yape de la empresa");
-            return reserva;
-        }
+                TipoPago.ANTICIPO, EstadoPago.PENDIENTE, origenDelPago(metodo, telefonoDevolucion),
+                null, ahora(), trabajador);
         Pago anticipoPagado = pagos.save(anticipoRegistrado.procesado(EstadoPago.CONFIRMADO, ahora(), trabajador, "Recibido en mostrador"));
         bitacora.anotar(reserva.id(), AccionReserva.PAGO_CONFIRMADO, trabajador, anticipoPagado.resumen() + " (recibido en mostrador)");
         eventos.publishEvent(new PagoConfirmadoEvento(anticipoPagado.id()));
@@ -237,43 +223,24 @@ public class ReservaService implements ReservaUseCase {
     }
 
     /**
-     * Valida los datos del pago según el método:
-     * Yape exige celular de 9 dígitos y un código de operación que no se haya usado antes
-     * (así se evita registrar dos veces el mismo comprobante).
-     * Tarjeta y PayPal solo se aceptan en la web (el cliente paga en la pasarela), nunca en mostrador.
+     * Valida el medio de pago: solo efectivo (sucursal) y PayPal (web).
+     * PayPal lo paga el cliente desde la web, nunca se registra en el mostrador.
      */
-    private void validarDatosPago(MetodoPago metodo, String telefono, String codigo, boolean efectivoPermitido, boolean enLineaPermitido) {
+    private void validarDatosPago(MetodoPago metodo, boolean efectivoPermitido, boolean enLineaPermitido) {
         if (metodo == null) throw new IllegalArgumentException("Seleccione un método de pago.");
-        if (metodosHabilitados != null && !metodosHabilitados.permitido(metodo))
-            throw new IllegalArgumentException(metodosHabilitados.mensajeNoDisponible());
-        if (metodo.esEnLinea()) {
+        if (!metodo.vigente()) throw new IllegalArgumentException(MetodoPago.NO_DISPONIBLE);
+        if (metodo == MetodoPago.PAYPAL) {
             if (!enLineaPermitido) throw new IllegalArgumentException("El pago con PayPal lo realiza el cliente desde la web.");
-            if (metodo == MetodoPago.PAYPAL && !payPalHabilitado)
+            if (!payPalHabilitado)
                 throw new IllegalArgumentException("El pago con PayPal no está disponible en este momento. Elija efectivo.");
             return;
         }
-        if (telefono != null && !telefono.isBlank() && !telefonoValido(telefono))
-            throw new IllegalArgumentException("El número de Yape debe tener 9 dígitos y comenzar con 9, sin +51.");
-        if (metodo == MetodoPago.YAPE) {
-            if (!telefonoValido(telefono)) throw new IllegalArgumentException("Para Yape ingrese un número móvil válido de 9 dígitos.");
-            if (codigo == null || !codigo.trim().matches("[A-Za-z0-9-]{4,40}"))
-                throw new IllegalArgumentException("Ingrese el código de operación de Yape (4 a 40 caracteres).");
-            if (pagos.existsCodigoOperacion(codigo.trim())) throw new IllegalArgumentException("Ese código de operación ya fue registrado.");
-        } else if (!efectivoPermitido) {
-            throw new IllegalArgumentException("El método seleccionado no es válido.");
-        }
+        if (!efectivoPermitido) throw new IllegalArgumentException("El método seleccionado no es válido.");
     }
 
-    /** Teléfono desde el que pagó (Yape) o al que se devolvería el dinero (efectivo). Los pagos en línea no lo usan. */
-    private String origenDelPago(MetodoPago metodo, String telefonoYape, String telefonoDevolucion) {
-        if (metodo == MetodoPago.YAPE) return normalizarTelefono(telefonoYape);
-        if (metodo == MetodoPago.EFECTIVO) return normalizarTelefono(telefonoDevolucion);
-        return null;
-    }
-
-    /** El código de Yape se guarda en mayúsculas; el de la pasarela lo asigna ella misma al cobrar. */
-    private String codigoDelPago(MetodoPago metodo, String codigoOperacion) {
-        return metodo == MetodoPago.YAPE ? codigoOperacion.trim().toUpperCase(Locale.ROOT) : null;
+    /** Número al que se devolvería el dinero de un pago en efectivo. PayPal no lo usa (devuelve a la misma cuenta). */
+    private String origenDelPago(MetodoPago metodo, String telefonoDevolucion) {
+        return metodo == MetodoPago.EFECTIVO ? normalizarTelefono(telefonoDevolucion) : null;
     }
 
     /** Si el cliente escribió un número para devoluciones, comprueba que sea un celular peruano válido. */
@@ -322,7 +289,7 @@ public class ReservaService implements ReservaUseCase {
     // =================================================================================
 
     /**
-     * El trabajador confirma un pago pendiente (por ejemplo, verificó el Yape en el celular de la empresa).
+     * El trabajador confirma un pago en efectivo pendiente (el cliente reservó en la web y pagó en la sucursal).
      * Los pagos en línea no se confirman a mano: los confirma la pasarela.
      */
     @Override public void confirmarPago(Long pagoId, String trabajador) {
@@ -332,9 +299,7 @@ public class ReservaService implements ReservaUseCase {
         if (pago.estado() != EstadoPago.PENDIENTE)
             throw new IllegalArgumentException("Este pago ya fue procesado.");
         if (pago.metodo().esEnLinea())
-            throw new IllegalArgumentException("Los pagos con tarjeta o PayPal los confirma la pasarela, no el personal.");
-        if (pago.metodo() == MetodoPago.YAPE && (pago.codigoOperacion() == null || pago.telefonoOrigen() == null))
-            throw new IllegalArgumentException("El pago Yape no tiene datos de operación completos.");
+            throw new IllegalArgumentException("Los pagos con PayPal los confirma la pasarela, no el personal.");
         aplicarPagoConfirmado(r, pago, trabajador);
     }
 
@@ -361,7 +326,7 @@ public class ReservaService implements ReservaUseCase {
 
     /**
      * Comprueba, ANTES de cobrar, que el pago todavía se puede aplicar a la reserva.
-     * La pasarela la usa antes de cobrar la tarjeta, para no cobrar algo que después no se podría registrar.
+     * El pago en línea la usa antes de cobrar en PayPal, para no cobrar algo que después no se podría registrar.
      * Devuelve el total pagado que tendría la reserva con este pago.
      */
     public BigDecimal verificarPagoAplicable(Reserva r, Pago pago) {
@@ -382,7 +347,7 @@ public class ReservaService implements ReservaUseCase {
      * Si era el anticipo, la reserva vuelve a PENDIENTE_PAGO y el cliente puede reintentar.
      */
     @Override public void rechazarPago(Long pagoId, String trabajador, String motivo) {
-        ValidacionDatos.textoExplicativo(motivo, "Indique el motivo del rechazo (por ejemplo: el Yape no llegó o el código no coincide).");
+        ValidacionDatos.textoExplicativo(motivo, "Indique el motivo del rechazo (por ejemplo: el cliente no llevó el efectivo).");
         Pago consulta = pagos.findById(pagoId).orElseThrow(() -> new IllegalArgumentException("Pago no encontrado."));
         Reserva r = obtenerReservaParaActualizar(consulta.reservaId());
         Pago pago = pagos.findById(pagoId).orElseThrow(() -> new IllegalArgumentException("Pago no encontrado."));
@@ -402,8 +367,7 @@ public class ReservaService implements ReservaUseCase {
      * Solo se permite si la reserva es suya, sigue pendiente y no tiene otro pago en curso.
      */
     @Override public Reserva reintentarAnticipo(String username, Long reservaId, BigDecimal anticipo,
-                                                MetodoPago metodo, String telefonoYape, String codigoOperacion,
-                                                String telefonoDevolucion) {
+                                                MetodoPago metodo, String telefonoDevolucion) {
         Reserva r = obtenerReservaParaActualizar(reservaId);
         Usuario u = usuarios.findByUsername(username)
                 .orElseThrow(() -> new IllegalArgumentException("Cliente no encontrado."));
@@ -416,7 +380,7 @@ public class ReservaService implements ReservaUseCase {
         if (r.fechaInicio().isBefore(hoy()))
             throw new IllegalArgumentException("No se puede reintentar el anticipo de una reserva con fecha de inicio vencida.");
         ReglasAlquiler.validarAnticipo(anticipo, r.total());
-        validarDatosPago(metodo, telefonoYape, codigoOperacion, true, true);
+        validarDatosPago(metodo, true, true);
         validarTelefonoDevolucionSiIngresado(telefonoDevolucion);
         String destino = r.telefonoDevolucion();
         if (metodo == MetodoPago.EFECTIVO) {
@@ -424,14 +388,13 @@ public class ReservaService implements ReservaUseCase {
             if (!telefonoValido(destino))
                 throw new IllegalArgumentException("Indique el número para una posible devolución en efectivo.");
         }
-        EstadoReserva estado = metodo == MetodoPago.YAPE ? EstadoReserva.PENDIENTE_VALIDACION : EstadoReserva.PENDIENTE_PAGO;
+        EstadoReserva estado = EstadoReserva.PENDIENTE_PAGO;
         EstadoReserva antes = r.estado();
         r = reservas.save(new Reserva(r.id(), r.auto(), r.cliente(), r.fechaInicio(), r.fechaFin(), r.dias(),
                 r.tarifaDiaria(), r.total(), estado, destino, r.observacion(), r.creadoEn()));
         Pago nuevo = pagos.save(Pago.nuevo(r.id(), anticipo.setScale(2, RoundingMode.HALF_UP), metodo,
                 TipoPago.ANTICIPO, EstadoPago.PENDIENTE,
-                metodo == MetodoPago.EFECTIVO ? destino : origenDelPago(metodo, telefonoYape, telefonoDevolucion),
-                codigoDelPago(metodo, codigoOperacion), ahora(), username));
+                metodo == MetodoPago.EFECTIVO ? destino : null, null, ahora(), username));
         bitacora.anotar(r.id(), AccionReserva.PAGO_REGISTRADO, antes, estado, username,
                 "Nuevo intento de anticipo: " + nuevo.resumen() + " (pendiente)");
         return r;
@@ -439,10 +402,10 @@ public class ReservaService implements ReservaUseCase {
 
     /**
      * Registra en mostrador el pago del saldo (lo que falta después del anticipo, o un cargo por devolución tardía).
-     * Efectivo: queda CONFIRMADO al momento. Yape: queda PENDIENTE hasta su verificación.
+     * Se cobra en efectivo y queda CONFIRMADO al momento (con su boleta).
      */
     @Override public Pago registrarPagoSaldo(Long reservaId, BigDecimal monto, MetodoPago metodo,
-                                              String telefonoYape, String codigoOperacion, String telefonoDevolucion, String trabajador) {
+                                              String telefonoDevolucion, String trabajador) {
         Reserva r = obtenerReservaParaActualizar(reservaId);
         if (r.estado() != EstadoReserva.CONFIRMADA && r.estado() != EstadoReserva.FINALIZADA)
             throw new IllegalArgumentException("Solo se puede completar el pago de una reserva confirmada o con deuda pendiente.");
@@ -453,7 +416,7 @@ public class ReservaService implements ReservaUseCase {
         if (restante.signum() <= 0) throw new IllegalArgumentException("La reserva no tiene saldo pendiente.");
         if (monto.compareTo(restante) > 0)
             throw new IllegalArgumentException("El pago supera el saldo pendiente de S/ " + restante + ".");
-        validarDatosPago(metodo, telefonoYape, codigoOperacion, true, false);
+        validarDatosPago(metodo, true, false);
         validarTelefonoDevolucionSiIngresado(telefonoDevolucion);
         // Un cargo cobrado después de recibir el auto (alquiler FINALIZADO) ya no puede devolverse: no se pide número de devolución.
         boolean puedeDevolverse = r.estado() == EstadoReserva.CONFIRMADA;
@@ -469,12 +432,10 @@ public class ReservaService implements ReservaUseCase {
         }
         Pago pago = pagos.save(Pago.nuevo(reservaId, monto.setScale(2, RoundingMode.HALF_UP), metodo,
                 TipoPago.SALDO, EstadoPago.PENDIENTE,
-                metodo == MetodoPago.YAPE ? normalizarTelefono(telefonoYape) : r.telefonoDevolucion(),
-                codigoDelPago(metodo, codigoOperacion), ahora(), trabajador));
+                r.telefonoDevolucion(), null, ahora(), trabajador));
         bitacora.anotar(reservaId, AccionReserva.PAGO_REGISTRADO, trabajador, pago.resumen() + " registrado en mostrador");
         // El efectivo lo recibe el trabajador en la mano: se confirma en el acto (y se emite su boleta).
-        if (metodo == MetodoPago.EFECTIVO) return aplicarPagoConfirmado(r, pago, trabajador);
-        return pago;
+        return aplicarPagoConfirmado(r, pago, trabajador);
     }
 
     // =================================================================================
@@ -587,7 +548,7 @@ public class ReservaService implements ReservaUseCase {
      * Cliente: solo sus reservas y hasta 24 horas antes del inicio.
      * Personal: puede anularla en cualquier momento antes de la entrega (por ejemplo, si el auto se averió).
      * Pagos pendientes: se rechazan. Pagos confirmados: generan una devolución por el mismo medio
-     * (Yape o efectivo: al número registrado; tarjeta o PayPal: reembolso automático en la pasarela).
+     * (efectivo: al número registrado; PayPal: reembolso automático a la misma cuenta).
      */
     @Override public void cancelarReserva(Long reservaId, String username, String motivo) {
         Reserva r = obtenerReservaParaActualizar(reservaId);
@@ -627,14 +588,14 @@ public class ReservaService implements ReservaUseCase {
         eventos.publishEvent(new DevolucionRegistradaEvento(d.id()));
     }
 
-    /** A dónde vuelve el dinero: la misma tarjeta/PayPal, el mismo Yape o el número registrado para efectivo. */
+    /** A dónde vuelve el dinero: la misma cuenta PayPal o el número registrado para efectivo. */
     /**
      * Destino de un reembolso en línea, en pocas palabras y sin cortar texto: el dinero vuelve al mismo
      * medio con que se pagó. "Tarjeta **** 1111" si se pagó con tarjeta (también dentro de PayPal)
      * o "Cuenta PayPal". El correo del pagador queda en el detalle del pago.
      */
     static String destinoEnLinea(Pago p) {
-        // Yape con código de aprobación: se devuelve al mismo Yape (el detalle ya trae el celular enmascarado).
+        // Pagos históricos con Yape en línea: el dinero vuelve al mismo Yape.
         if (p.metodo() == MetodoPago.YAPE_EN_LINEA) return p.detalle() != null && p.detalle().startsWith("Yape") ? p.detalle() : "Yape del pago";
         java.util.regex.Matcher ultimos = java.util.regex.Pattern.compile("\\*{4} ?(\\d{4})")
                 .matcher(p.detalle() == null ? "" : p.detalle());
@@ -672,9 +633,9 @@ public class ReservaService implements ReservaUseCase {
     @Override public void completarDevolucion(Long devolucionId, String trabajador, String codigoOperacion) {
         Devolucion d = devoluciones.findById(devolucionId).orElseThrow(() -> new IllegalArgumentException("Devolución no encontrada."));
         if (d.estado() != EstadoDevolucion.PENDIENTE) throw new IllegalArgumentException("La devolución ya fue completada.");
-        // Sin evidencia no hay devolución: el código del Yape enviado (o del reembolso) prueba que el dinero salió.
+        // Sin evidencia no hay devolución: el código de la transferencia (o del reembolso) prueba que el dinero salió.
         if (codigoOperacion == null || !codigoOperacion.trim().matches("[A-Za-z0-9-]{4,40}"))
-            throw new IllegalArgumentException("Ingrese el código de operación del Yape o transferencia con que devolvió el dinero.");
+            throw new IllegalArgumentException("Ingrese el código de la operación (transferencia o depósito) con que devolvió el dinero.");
         String codigo = codigoOperacion.trim().toUpperCase(Locale.ROOT);
         devoluciones.save(d.completada(ahora(), trabajador, codigo));
         bitacora.anotar(d.reservaId(), AccionReserva.DEVOLUCION_COMPLETADA, trabajador,
@@ -721,7 +682,7 @@ public class ReservaService implements ReservaUseCase {
 
     /**
      * El cliente cancela hasta 24 horas antes del inicio. Pasado ese plazo, solo puede cancelar si no hay dinero de por medio:
-     * ningún pago confirmado ni un Yape o pago en línea en curso (a lo sumo, un efectivo que aún no llevó a la sucursal).
+     * ningún pago confirmado ni un pago en línea en curso (a lo sumo, un efectivo que aún no llevó a la sucursal).
      * Así no queda atrapado en una reserva que nunca pagó y el auto se libera de inmediato.
      */
     private static boolean clientePuedeCancelar(Reserva r, List<Pago> pagosReserva, LocalDateTime ahora) {
@@ -767,7 +728,7 @@ public class ReservaService implements ReservaUseCase {
     // Tareas automáticas (las ejecuta TareasProgramadas cada pocos minutos)
     // =================================================================================
 
-    /** Pagos con tarjeta o PayPal que el cliente dejó a medias: después de 30 minutos se rechazan. */
+    /** Pagos con PayPal que el cliente dejó a medias: después de 30 minutos se rechazan. */
     @Override public int liberarPagosEnLineaAbandonados() {
         int liberados = 0;
         for (Pago p : pagos.findPendientesRegistradosAntesDe(ahora().minusMinutes(minutosPagoEnLinea))) {
@@ -781,7 +742,6 @@ public class ReservaService implements ReservaUseCase {
 
     /**
      * Reservas web que no pagaron el anticipo: vencen 24 horas después de creadas o cuando llega su fecha de inicio.
-     * No se tocan las que esperan la validación de un Yape (el cliente ya pagó; decide el personal).
      */
     @Override public int vencerReservasSinPago() {
         LocalDateTime limite = ahora().minusHours(horasParaPagar);
@@ -792,8 +752,7 @@ public class ReservaService implements ReservaUseCase {
             if (!plazoAgotado && !inicioPasado) continue;
             List<Pago> pagosReserva = pagos.findByReservaId(r.id());
             boolean tieneDinero = pagosReserva.stream().anyMatch(p -> p.estado() == EstadoPago.CONFIRMADO);
-            boolean esperaYape = pagosReserva.stream().anyMatch(p -> p.estado() == EstadoPago.PENDIENTE && p.metodo() == MetodoPago.YAPE);
-            if (tieneDinero || esperaYape) continue;
+            if (tieneDinero) continue;
             cerrarComoVencida(obtenerReservaParaActualizar(r.id()), EventoReserva.SISTEMA,
                     inicioPasado ? "Llegó la fecha de inicio sin anticipo pagado." : "Pasaron " + horasParaPagar + " horas sin pagar el anticipo.");
             vencidas++;

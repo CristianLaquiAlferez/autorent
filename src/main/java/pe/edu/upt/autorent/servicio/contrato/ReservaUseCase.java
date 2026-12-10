@@ -15,14 +15,12 @@ import java.util.Set;
 /** Puerto de entrada: casos de uso de reservas, pagos presenciales, entregas, devoluciones y tareas automáticas. */
 
 public interface ReservaUseCase {
-    /** Caso de uso: el cliente reserva un vehículo desde la web y registra su anticipo (Yape, efectivo o pago en línea). */
+    /** Caso de uso: el cliente reserva un vehículo desde la web; paga el anticipo en efectivo (sucursal) o con PayPal. */
     Reserva crearReservaOnline(String username, Long autoId, LocalDate inicio, LocalDate fin,
-                               BigDecimal anticipo, MetodoPago metodo, String telefonoYape,
-                               String codigoOperacion, String telefonoDevolucion);
+                               BigDecimal anticipo, MetodoPago metodo, String telefonoDevolucion);
     /** Caso de uso: el trabajador registra una reserva en mostrador; el anticipo queda confirmado al instante. */
     Reserva crearReservaPresencial(Long clienteId, Long autoId, LocalDate inicio, LocalDate fin,
-                                   BigDecimal anticipo, MetodoPago metodo, String telefonoYape,
-                                   String codigoOperacion, String telefonoDevolucion, String trabajador);
+                                   BigDecimal anticipo, MetodoPago metodo, String telefonoDevolucion, String trabajador);
     /** Caso de uso: listar las reservas del usuario (el cliente solo ve las suyas). */
     List<Reserva> listarReservas(String username);
     /** Caso de uso: listar todas las reservas (personal de la empresa). */
@@ -31,16 +29,15 @@ public interface ReservaUseCase {
     Reserva obtenerReserva(Long id);
     /** Caso de uso: cancelar una reserva. El cliente debe respetar la regla de 24 horas; el personal puede anularla antes de la entrega. */
     void cancelarReserva(Long reservaId, String username, String motivo);
-    /** Caso de uso: confirmar un pago pendiente (por ejemplo, un Yape verificado). */
+    /** Caso de uso: confirmar un pago en efectivo pendiente (el cliente reservó en la web y pagó en la sucursal). */
     void confirmarPago(Long pagoId, String trabajador);
     /** Caso de uso: rechazar un pago pendiente que no se pudo verificar. */
     void rechazarPago(Long pagoId, String trabajador, String motivo);
     /** Caso de uso: el cliente vuelve a enviar su anticipo después de un rechazo. */
     Reserva reintentarAnticipo(String username, Long reservaId, BigDecimal anticipo, MetodoPago metodo,
-                               String telefonoYape, String codigoOperacion, String telefonoDevolucion);
+                               String telefonoDevolucion);
     /** Caso de uso: el trabajador registra el pago del saldo restante de una reserva confirmada. */
-    Pago registrarPagoSaldo(Long reservaId, BigDecimal monto, MetodoPago metodo,
-                            String telefonoYape, String codigoOperacion, String telefonoDevolucion, String trabajador);
+    Pago registrarPagoSaldo(Long reservaId, BigDecimal monto, MetodoPago metodo, String telefonoDevolucion, String trabajador);
     /** Caso de uso: entregar el vehículo al cliente (inicia el alquiler). */
     void entregarVehiculo(Long reservaId, String trabajador, String observacion);
     /** Caso de uso: recibir el vehículo devuelto (finaliza el alquiler). */
