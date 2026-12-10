@@ -26,6 +26,10 @@ public class HomeController {
         return "inicio";
     }
 
+    /** Páginas públicas que Google pide para el inicio de sesión con Google. */
+    @GetMapping("/privacidad") public String privacidad() { return "legal/privacidad"; }
+    @GetMapping("/terminos") public String terminos() { return "legal/terminos"; }
+
     // Spring Security procesa el POST del login; aquí solo se muestran las páginas.
     @GetMapping("/login") public String login() { return "auth/login"; }
     // GET y POST: si alguien envía un formulario a una ruta de otro rol, ve esta página (y no un error 405).

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!-- Política de privacidad pública (la pide Google para el inicio de sesión con Google). -->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Política de privacidad | AutoRent</title>
+<link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navbar :: navbar}">
+</div>
+<main class="container narrow">
+    <section class="panel legal">
+        <h1>Política de privacidad</h1>
+        <p class="muted">AutoRent Tacna · Última actualización: diciembre de 2026</p>
+        <p>AutoRent es un sistema de alquiler de vehículos desarrollado como proyecto académico del curso Programación III
+            de la Escuela Profesional de Ingeniería de Sistemas de la Universidad Privada de Tacna.</p>
+
+        <h2>Datos que recopilamos</h2>
+        <ul>
+            <li><strong>Datos de tu cuenta:</strong> nombres, apellidos, DNI, correo, celular, dirección y usuario.
+                La contraseña se guarda cifrada y nadie puede leerla.</li>
+            <li><strong>Si ingresas con Google:</strong> solo recibimos tu nombre y tu correo verificado.
+                No accedemos a tus contactos, archivos ni a ningún otro dato de tu cuenta de Google.</li>
+            <li><strong>Datos de tus alquileres:</strong> reservas, pagos, comprobantes y devoluciones.</li>
+        </ul>
+
+        <h2>Para qué los usamos</h2>
+        <ul>
+            <li>Identificarte, gestionar tus reservas y emitir tus comprobantes.</li>
+            <li>Enviarte códigos para verificar tu correo o restablecer tu contraseña.</li>
+            <li>Proteger el sitio contra el uso automatizado (reCAPTCHA de Google).</li>
+        </ul>
+
+        <h2>Con quién se comparten</h2>
+        <p>No vendemos ni cedemos tus datos. Solo intervienen los servicios necesarios para que el sistema funcione:
+            Google (ingreso con Google y reCAPTCHA), Brevo (envío de correos), Nubefact (comprobantes electrónicos)
+            y Railway (alojamiento del sitio). Los pagos en línea son de prueba y no se guardan datos completos de tarjetas.</p>
+
+        <h2>Tus derechos</h2>
+        <p>Puedes revisar y corregir tus datos de contacto desde «Mis datos», y solicitar la eliminación de tu cuenta
+            escribiendo al correo de soporte de la aplicación.</p>
+        <p class="muted center"><a th:href="@{/terminos}">Términos del servicio</a> · <a th:href="@{/autos}">Volver al catálogo</a></p>
+    </section>
+</main>
+</body>
+</html>

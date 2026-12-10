@@ -111,4 +111,12 @@ class GoogleLoginTest {
         mvc.perform(get("/login?google_error")).andExpect(content().string(startsWith("<!DOCTYPE html>")))
                 .andExpect(content().string(containsString("No se pudo ingresar con Google")));
     }
+
+    @Test
+    void lasPaginasDePrivacidadYTerminosSonPublicas() throws Exception {
+        mvc.perform(get("/privacidad")).andExpect(status().isOk()).andExpect(content().string(containsString("Política de privacidad")))
+                .andExpect(content().string(containsString("solo recibimos tu nombre y tu correo verificado")));
+        mvc.perform(get("/terminos")).andExpect(status().isOk()).andExpect(content().string(containsString("Términos del servicio")));
+        mvc.perform(get("/login")).andExpect(content().string(containsString("href=\"/privacidad\"")));
+    }
 }

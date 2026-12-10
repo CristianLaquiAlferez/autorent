@@ -100,7 +100,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/login", "/registro", "/registro/google", "/verificar-correo", "/verificar-correo/**",
                         "/recuperar", "/recuperar/**", "/oauth2/**", "/login/oauth2/**",
-                        "/css/**", "/js/**", "/autos", "/error", "/acceso-denegado").permitAll()
+                        "/css/**", "/js/**", "/autos", "/error", "/acceso-denegado", "/privacidad", "/terminos").permitAll()
                 .requestMatchers(HttpMethod.GET, "/autos/*/imagen", "/autos/*/ilustracion.svg").permitAll()
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/operaciones/**", "/reportes", "/reportes/**").hasAnyRole("ADMIN", "TRABAJADOR")

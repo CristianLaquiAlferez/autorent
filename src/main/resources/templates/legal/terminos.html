@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- Términos del servicio públicos (los pide Google para el inicio de sesión con Google). -->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Términos del servicio | AutoRent</title>
+<link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments/navbar :: navbar}">
+</div>
+<main class="container narrow">
+    <section class="panel legal">
+        <h1>Términos del servicio</h1>
+        <p class="muted">AutoRent Tacna · Última actualización: diciembre de 2026</p>
+        <p>AutoRent es un proyecto académico del curso Programación III (EPIS, Universidad Privada de Tacna).
+            Al crear una cuenta o usar el sitio aceptas estas condiciones.</p>
+        <ul>
+            <li>Los datos de tu cuenta deben ser verdaderos y te corresponde mantener tu contraseña en reserva.</li>
+            <li>Las reservas dependen de la disponibilidad del vehículo y de las reglas de alquiler que se muestran al reservar.</li>
+            <li>Los pagos en línea funcionan en modo de prueba: no se realizan cobros reales.</li>
+            <li>No está permitido usar el sitio de forma automatizada ni intentar acceder a cuentas o áreas de otros usuarios.</li>
+            <li>El tratamiento de tus datos se describe en la <a th:href="@{/privacidad}">Política de privacidad</a>.</li>
+        </ul>
+        <p class="muted center"><a th:href="@{/autos}">Volver al catálogo</a></p>
+    </section>
+</main>
+</body>
+</html>
